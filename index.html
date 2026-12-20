@@ -84,8 +84,11 @@
       margin: 0 auto;
       padding: 18px 20px 44px;
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 16px;
     }
+
+    main > * { min-width: 0; }
 
     @media (min-width: 980px) {
       main {
@@ -202,32 +205,71 @@
 
     .players {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
       gap: 10px;
     }
 
-    .players input {
-      width: 100%;
+    .player {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
       padding: 9px 11px;
-      border-radius: 10px;
       border: 1px solid var(--line);
+      border-radius: 12px;
       background: var(--card-2);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .player:focus-within {
+      border-color: var(--accent-2);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .player-fields {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .player input {
+      width: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
       color: var(--text);
       font: inherit;
       font-size: 14px;
       font-weight: 600;
     }
 
-    .players input::placeholder {
+    .player input::placeholder {
       color: #6c7f72;
       font-weight: 500;
     }
 
-    .players input:focus {
-      outline: none;
-      border-color: var(--accent-2);
-      box-shadow: 0 0 0 3px var(--accent-soft);
+    .player input:focus { outline: none; }
+
+    .club-name {
+      font-size: 11px;
+      line-height: 1.2;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
+
+    .crest {
+      flex: none;
+      display: inline-block;
+      object-fit: contain;
+    }
+
+    .crest-lg { width: 34px; height: 34px; }
+    .crest-sm { width: 18px; height: 18px; }
+    .crest-xs { width: 18px; height: 18px; }
 
     /* ---------- Classificação ---------- */
 
@@ -301,11 +343,22 @@
     td.name {
       text-align: left;
       font-weight: 600;
-      max-width: 150px;
+      max-width: 180px;
+      font-size: 13.5px;
+    }
+
+    .name-cell {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .name-text {
+      min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      font-size: 13.5px;
     }
 
     td.pts {
@@ -377,14 +430,21 @@
     .match + .match { border-top: 1px solid var(--line-soft); }
 
     .team {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
       font-size: 13px;
       line-height: 1.25;
-      overflow-wrap: anywhere;
-      min-width: 0;
     }
 
-    .team.left { text-align: right; }
-    .team.right { text-align: left; }
+    .team.left { justify-content: flex-end; text-align: right; }
+    .team.right { justify-content: flex-start; text-align: left; }
+
+    .team-name {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
 
     .match.played .team { color: #c3d2c7; }
 
@@ -468,7 +528,13 @@
 </head>
 <body>
   <header class="page-head">
-    <div class="badge" aria-hidden="true">⚽</div>
+    <div class="badge" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+        <circle cx="32" cy="32" r="26" />
+        <path d="M32 22 L41.5 28.9 L37.9 40.1 L26.1 40.1 L22.5 28.9 Z" fill="rgba(74, 222, 128, 0.14)" />
+        <path d="M32 22V6M41.5 28.9L56.4 24.1M37.9 40.1L47.1 52.7M26.1 40.1L16.9 52.7M22.5 28.9L7.6 24.1" />
+      </svg>
+    </div>
     <div>
       <h1>Pontos Corridos</h1>
       <p class="sub">Chaveamento automático · classificação ao vivo</p>
@@ -538,6 +604,15 @@
       const MIN_PLAYERS = 2;
       const MAX_PLAYERS = 12;
       const DEFAULT_PLAYERS = 6;
+      const DEFAULT_NAMES = ["Marcos", "Eduardo", "Gustavo", "Kayo", "Luiz", "João"];
+      const DEFAULT_CLUBS = [
+        { name: "Bayern de Munique", logo: "assets/logos/bayern.svg" },
+        { name: "FC Barcelona", logo: "assets/logos/barcelona.svg" },
+        { name: "Manchester City", logo: "assets/logos/manchester-city.svg" },
+        { name: "Real Madrid", logo: "assets/logos/real-madrid.svg" },
+        { name: "Arsenal", logo: "assets/logos/arsenal.svg" },
+        { name: "Paris Saint-Germain", logo: "assets/logos/psg.svg" },
+      ];
 
       const $ = (id) => document.getElementById(id);
       const els = {
@@ -550,8 +625,9 @@
         progress: $("progress"),
       };
 
-      const defaultName = (i) => `Jogador ${i + 1}`;
+      const defaultName = (i) => DEFAULT_NAMES[i] || `Jogador ${i + 1}`;
       const nameOf = (i) => (state.names[i] || "").trim() || defaultName(i);
+      const clubOf = (i) => DEFAULT_CLUBS[i] || null;
 
       function clampInt(value, min, max, fallback) {
         const n = Number.parseInt(value, 10);
@@ -615,7 +691,8 @@
         return {
           players,
           names,
-          doubleRound: Boolean(saved.doubleRound),
+          // padrão do campeonato: ida e volta
+          doubleRound: typeof saved.doubleRound === "boolean" ? saved.doubleRound : true,
           scores,
         };
       }
@@ -697,11 +774,31 @@
 
       /* ---------- Renderização ---------- */
 
+      function createCrest(playerId, className) {
+        const club = clubOf(playerId);
+        if (!club) return null;
+        const img = document.createElement("img");
+        img.src = club.logo;
+        img.alt = `Escudo do ${club.name}`;
+        img.className = className;
+        img.decoding = "async";
+        return img;
+      }
+
       function renderNames() {
         els.namesBox.textContent = "";
         const fragment = document.createDocumentFragment();
 
         state.names.forEach((value, i) => {
+          const card = document.createElement("div");
+          card.className = "player";
+
+          const crest = createCrest(i, "crest crest-lg");
+          if (crest) card.appendChild(crest);
+
+          const fields = document.createElement("div");
+          fields.className = "player-fields";
+
           const input = document.createElement("input");
           input.type = "text";
           input.value = value;
@@ -716,15 +813,31 @@
             updateNameLabels();
             renderStandings();
           });
-          fragment.appendChild(input);
+          fields.appendChild(input);
+
+          const club = clubOf(i);
+          if (club) {
+            const clubName = document.createElement("span");
+            clubName.className = "club-name";
+            clubName.textContent = club.name;
+            fields.appendChild(clubName);
+          }
+
+          card.appendChild(fields);
+          fragment.appendChild(card);
         });
 
         els.namesBox.appendChild(fragment);
       }
 
       function updateNameLabels() {
-        document.querySelectorAll(".team[data-player]").forEach((node) => {
-          node.textContent = nameOf(Number(node.dataset.player));
+        document.querySelectorAll(".team").forEach((cell) => {
+          const nameNode = cell.querySelector(".team-name[data-player]");
+          if (!nameNode) return;
+          const id = Number(nameNode.dataset.player);
+          nameNode.textContent = nameOf(id);
+          const club = clubOf(id);
+          cell.title = club ? `${nameOf(id)} · ${club.name}` : nameOf(id);
         });
         document.querySelectorAll("input[data-team]").forEach((input) => {
           input.setAttribute("aria-label", `Gols de ${nameOf(Number(input.dataset.team))}`);
@@ -773,6 +886,29 @@
         renderStandings();
       }
 
+      function createTeamCell(playerId, side) {
+        const cell = document.createElement("span");
+        cell.className = `team ${side}`;
+
+        const name = document.createElement("span");
+        name.className = "team-name";
+        name.dataset.player = String(playerId);
+        name.textContent = nameOf(playerId);
+
+        const crest = createCrest(playerId, "crest crest-sm");
+        if (side === "left") {
+          cell.append(name);
+          if (crest) cell.append(crest);
+        } else {
+          if (crest) cell.append(crest);
+          cell.append(name);
+        }
+
+        const club = clubOf(playerId);
+        cell.title = club ? `${nameOf(playerId)} · ${club.name}` : nameOf(playerId);
+        return cell;
+      }
+
       function renderRounds() {
         els.roundsBox.textContent = "";
         const fragment = document.createDocumentFragment();
@@ -784,7 +920,10 @@
 
           const head = document.createElement("h3");
           const title = document.createElement("span");
-          title.textContent = `Rodada ${r + 1}`;
+          const phase = state.doubleRound
+            ? (r < rounds.length / 2 ? " · ida" : " · volta")
+            : "";
+          title.textContent = `Rodada ${r + 1}${phase}`;
           const meta = document.createElement("span");
           meta.className = "round-meta";
           meta.textContent = `${games.length} ${games.length === 1 ? "jogo" : "jogos"}`;
@@ -799,10 +938,7 @@
             row.className = "match";
             row.dataset.key = key;
 
-            const left = document.createElement("span");
-            left.className = "team left";
-            left.dataset.player = String(a);
-            left.textContent = nameOf(a);
+            const left = createTeamCell(a, "left");
 
             const middle = document.createElement("div");
             middle.className = "score";
@@ -818,10 +954,7 @@
               createScoreInput(key, "b", score.b, b)
             );
 
-            const right = document.createElement("span");
-            right.className = "team right";
-            right.dataset.player = String(b);
-            right.textContent = nameOf(b);
+            const right = createTeamCell(b, "right");
 
             row.append(left, middle, right);
             card.appendChild(row);
@@ -882,8 +1015,21 @@
 
           const name = document.createElement("td");
           name.className = "name";
-          name.textContent = s.name;
-          name.title = s.name;
+
+          const nameCell = document.createElement("span");
+          nameCell.className = "name-cell";
+
+          const crest = createCrest(s.id, "crest crest-xs");
+          if (crest) nameCell.appendChild(crest);
+
+          const nameText = document.createElement("span");
+          nameText.className = "name-text";
+          nameText.textContent = s.name;
+          nameCell.appendChild(nameText);
+          name.appendChild(nameCell);
+
+          const club = clubOf(s.id);
+          name.title = club ? `${s.name} · ${club.name}` : s.name;
 
           tr.append(pos, name);
 
