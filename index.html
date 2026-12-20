@@ -93,12 +93,13 @@
     @media (min-width: 980px) {
       main {
         grid-template-columns: minmax(0, 1fr) 400px;
-        grid-template-rows: auto auto;
+        grid-template-rows: auto auto auto;
         align-items: start;
       }
       .config { grid-column: 1 / -1; grid-row: 1; }
       .rounds { grid-column: 1; grid-row: 2; }
       .standings-card { grid-column: 2; grid-row: 2; position: sticky; top: 20px; }
+      .history-card { grid-column: 1 / -1; grid-row: 3; }
     }
 
     .card {
@@ -497,6 +498,104 @@
       background: rgba(74, 222, 128, 0.05);
     }
 
+    /* ---------- Campeonatos anteriores ---------- */
+
+    .history-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .history-item {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--card-2);
+      overflow: hidden;
+    }
+
+    .history-item summary {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .history-item summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .history-head {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .history-title {
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+
+    .history-meta {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .history-result {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .history-result.empty {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .history-item summary::after {
+      content: "▾";
+      font-size: 12px;
+      color: var(--muted);
+      transition: transform 0.15s;
+    }
+
+    .history-item[open] summary {
+      border-bottom: 1px solid var(--line);
+    }
+
+    .history-item[open] summary::after {
+      transform: rotate(180deg);
+    }
+
+    .history-table-wrap {
+      margin: 0;
+      padding: 4px 10px 10px;
+    }
+
+    .history-table {
+      font-size: 12.5px;
+    }
+
+    .history-table thead th {
+      padding: 6px 5px 8px;
+    }
+
+    .history-table tbody td {
+      padding: 6px 5px;
+    }
+
+    .history-empty {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
     /* ---------- Footer ---------- */
 
     footer {
@@ -609,6 +708,14 @@
     </aside>
 
     <section class="rounds" id="roundsBox" aria-label="Jogos por rodada"></section>
+
+    <section class="card history-card" aria-labelledby="history-title">
+      <div class="card-head">
+        <h2 id="history-title">Campeonatos anteriores</h2>
+        <span class="pill" id="historyCount">0 títulos</span>
+      </div>
+      <div class="history-list" id="historyBox"></div>
+    </section>
   </main>
 
   <footer>
@@ -627,6 +734,7 @@
       const MIN_PLAYERS = 2;
       const MAX_PLAYERS = 12;
       const DEFAULT_PLAYERS = 6;
+      const RESET_PASSWORD = "zero";
 
       /*
        * === Sincronização compartilhada (opcional) ===
@@ -657,6 +765,8 @@
         roundsBox: $("roundsBox"),
         standingsBody: $("standingsBody"),
         progress: $("progress"),
+        historyBox: $("historyBox"),
+        historyCount: $("historyCount"),
         syncStatus: $("syncStatus"),
         syncText: $("syncText"),
       };
@@ -709,6 +819,38 @@
         return firstHalf.concat(firstHalf.map((games) => games.map(([a, b]) => [b, a])));
       }
 
+      function normalizeHistoryEntry(entry) {
+        if (!entry || typeof entry !== "object") return null;
+
+        const players = clampInt(entry.players, MIN_PLAYERS, MAX_PLAYERS, DEFAULT_PLAYERS);
+        const names = Array.from({ length: players }, (_, i) =>
+          typeof entry.names?.[i] === "string" ? entry.names[i] : defaultName(i)
+        );
+        const doubleRound = typeof entry.doubleRound === "boolean" ? entry.doubleRound : true;
+
+        const validKeys = new Set();
+        buildRounds(players, doubleRound).forEach((games, r) =>
+          games.forEach((_, g) => validKeys.add(`${r}-${g}`))
+        );
+
+        const scores = {};
+        if (entry.scores && typeof entry.scores === "object") {
+          for (const [key, value] of Object.entries(entry.scores)) {
+            if (!value || typeof value !== "object" || !validKeys.has(key)) continue;
+            const a = sanitizeScore(value.a);
+            const b = sanitizeScore(value.b);
+            if (a !== "" || b !== "") scores[key] = { a, b };
+          }
+        }
+
+        const id = Number.isFinite(Number(entry.id)) ? Number(entry.id) : Date.now();
+        const savedAt = typeof entry.savedAt === "string" && !Number.isNaN(Date.parse(entry.savedAt))
+          ? entry.savedAt
+          : new Date(id).toISOString();
+
+        return { id, savedAt, players, names, doubleRound, scores };
+      }
+
       function normalizeState(saved) {
         if (!saved || typeof saved !== "object") saved = {};
 
@@ -734,7 +876,11 @@
           }
         }
 
-        return { players, names, doubleRound, scores };
+        const history = Array.isArray(saved.history)
+          ? saved.history.map(normalizeHistoryEntry).filter(Boolean)
+          : [];
+
+        return { players, names, doubleRound, scores, history };
       }
 
       function loadState() {
@@ -793,28 +939,34 @@
         return results;
       }
 
-      function computeStandings() {
-        const stats = state.names.map((_, id) => ({
+      function computeStats(players, names, doubleRound, scores) {
+        const stats = Array.from({ length: players }, (_, id) => ({
           id,
-          name: nameOf(id),
+          name: (names[id] || "").trim() || defaultName(id),
           j: 0, v: 0, e: 0, d: 0,
           gp: 0, gc: 0, sg: 0, pts: 0,
         }));
 
-        for (const { a, b, ga, gb } of playedResults()) {
-          const A = stats[a];
-          const B = stats[b];
-          A.j++; B.j++;
-          A.gp += ga; A.gc += gb;
-          B.gp += gb; B.gc += ga;
-          if (ga > gb) {
-            A.v++; A.pts += 3; B.d++;
-          } else if (gb > ga) {
-            B.v++; B.pts += 3; A.d++;
-          } else {
-            A.e++; B.e++; A.pts++; B.pts++;
-          }
-        }
+        buildRounds(players, doubleRound).forEach((games, r) =>
+          games.forEach(([a, b], g) => {
+            const sc = scores[`${r}-${g}`];
+            if (!sc || sc.a === "" || sc.b === "") return;
+            const A = stats[a];
+            const B = stats[b];
+            const ga = Number(sc.a);
+            const gb = Number(sc.b);
+            A.j++; B.j++;
+            A.gp += ga; A.gc += gb;
+            B.gp += gb; B.gc += ga;
+            if (ga > gb) {
+              A.v++; A.pts += 3; B.d++;
+            } else if (gb > ga) {
+              B.v++; B.pts += 3; A.d++;
+            } else {
+              A.e++; B.e++; A.pts++; B.pts++;
+            }
+          })
+        );
 
         stats.forEach((s) => { s.sg = s.gp - s.gc; });
 
@@ -828,6 +980,10 @@
         );
 
         return stats;
+      }
+
+      function computeStandings() {
+        return computeStats(state.players, state.names, state.doubleRound, state.scores);
       }
 
       /* ---------- Renderização ---------- */
@@ -1059,62 +1215,172 @@
         });
       }
 
+      function createStandingsRow(s, index) {
+        const tr = document.createElement("tr");
+        if (index === 0 && s.j > 0) tr.className = "leader";
+
+        const pos = document.createElement("td");
+        pos.className = "pos";
+        pos.textContent = String(index + 1);
+
+        const name = document.createElement("td");
+        name.className = "name";
+
+        const nameCell = document.createElement("span");
+        nameCell.className = "name-cell";
+
+        const crest = createCrest(s.id, "crest crest-xs");
+        if (crest) nameCell.appendChild(crest);
+
+        const nameText = document.createElement("span");
+        nameText.className = "name-text";
+        nameText.textContent = s.name;
+        nameCell.appendChild(nameText);
+        name.appendChild(nameCell);
+
+        const club = clubOf(s.id);
+        name.title = club ? `${s.name} · ${club.name}` : s.name;
+
+        tr.append(pos, name);
+
+        const cells = [
+          [s.j, ""],
+          [s.v, ""],
+          [s.e, ""],
+          [s.d, ""],
+          [s.gp, "hide-sm"],
+          [s.gc, "hide-sm"],
+          [s.sg > 0 ? `+${s.sg}` : String(s.sg), ""],
+          [s.pts, "pts"],
+        ];
+
+        cells.forEach(([value, cls]) => {
+          const td = document.createElement("td");
+          if (cls) td.className = cls;
+          td.textContent = String(value);
+          tr.appendChild(td);
+        });
+
+        return tr;
+      }
+
       function renderStandings() {
         const stats = computeStandings();
         els.standingsBody.textContent = "";
         const fragment = document.createDocumentFragment();
-
-        stats.forEach((s, index) => {
-          const tr = document.createElement("tr");
-          if (index === 0 && s.j > 0) tr.className = "leader";
-
-          const pos = document.createElement("td");
-          pos.className = "pos";
-          pos.textContent = String(index + 1);
-
-          const name = document.createElement("td");
-          name.className = "name";
-
-          const nameCell = document.createElement("span");
-          nameCell.className = "name-cell";
-
-          const crest = createCrest(s.id, "crest crest-xs");
-          if (crest) nameCell.appendChild(crest);
-
-          const nameText = document.createElement("span");
-          nameText.className = "name-text";
-          nameText.textContent = s.name;
-          nameCell.appendChild(nameText);
-          name.appendChild(nameCell);
-
-          const club = clubOf(s.id);
-          name.title = club ? `${s.name} · ${club.name}` : s.name;
-
-          tr.append(pos, name);
-
-          const cells = [
-            [s.j, ""],
-            [s.v, ""],
-            [s.e, ""],
-            [s.d, ""],
-            [s.gp, "hide-sm"],
-            [s.gc, "hide-sm"],
-            [s.sg > 0 ? `+${s.sg}` : String(s.sg), ""],
-            [s.pts, "pts"],
-          ];
-
-          cells.forEach(([value, cls]) => {
-            const td = document.createElement("td");
-            if (cls) td.className = cls;
-            td.textContent = String(value);
-            tr.appendChild(td);
-          });
-
-          fragment.appendChild(tr);
-        });
-
+        stats.forEach((s, index) => fragment.appendChild(createStandingsRow(s, index)));
         els.standingsBody.appendChild(fragment);
         updateProgress();
+      }
+
+      function formatDate(iso) {
+        const date = new Date(iso);
+        if (Number.isNaN(date.getTime())) return "—";
+        return date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+      }
+
+      function createHistoryTable(stats) {
+        const table = document.createElement("table");
+        table.className = "history-table";
+
+        const caption = document.createElement("caption");
+        caption.textContent = "Classificação final";
+        table.appendChild(caption);
+
+        const thead = document.createElement("thead");
+        const headRow = document.createElement("tr");
+        ["#", "Jogador", "J", "V", "E", "D", "GP", "GC", "SG", "PTS"].forEach((label) => {
+          const th = document.createElement("th");
+          th.scope = "col";
+          th.textContent = label;
+          if (label === "Jogador") th.className = "name-h";
+          if (label === "GP" || label === "GC") th.className = "hide-sm";
+          headRow.appendChild(th);
+        });
+        thead.appendChild(headRow);
+
+        const tbody = document.createElement("tbody");
+        stats.forEach((s, index) => tbody.appendChild(createStandingsRow(s, index)));
+
+        table.append(thead, tbody);
+        return table;
+      }
+
+      function renderHistory() {
+        if (!els.historyBox) return;
+        els.historyBox.textContent = "";
+
+        const count = state.history.length;
+        if (els.historyCount) {
+          els.historyCount.textContent = `${count} ${count === 1 ? "título" : "títulos"}`;
+        }
+
+        if (count === 0) {
+          const empty = document.createElement("p");
+          empty.className = "history-empty";
+          empty.textContent = "Nenhum campeonato encerrado ainda. Ao zerar os placares, o resultado atual fica salvo aqui.";
+          els.historyBox.appendChild(empty);
+          return;
+        }
+
+        const fragment = document.createDocumentFragment();
+        [...state.history]
+          .sort((a, b) => b.id - a.id)
+          .forEach((entry) => {
+            const stats = computeStats(entry.players, entry.names, entry.doubleRound, entry.scores);
+            const totalGames = buildRounds(entry.players, entry.doubleRound)
+              .reduce((sum, games) => sum + games.length, 0);
+            const playedGames = Math.round(stats.reduce((sum, s) => sum + s.j, 0) / 2);
+            const complete = totalGames > 0 && playedGames === totalGames;
+            const champion = stats[0] && stats[0].j > 0 ? stats[0] : null;
+
+            const item = document.createElement("details");
+            item.className = "history-item";
+
+            const summary = document.createElement("summary");
+
+            const head = document.createElement("span");
+            head.className = "history-head";
+
+            const title = document.createElement("span");
+            title.className = "history-title";
+            title.textContent = `Campeonato encerrado em ${formatDate(entry.savedAt)}`;
+
+            const meta = document.createElement("span");
+            meta.className = "history-meta";
+            meta.textContent =
+              `${entry.doubleRound ? "ida e volta" : "turno único"} · ` +
+              `${entry.players} jogadores · ${playedGames} de ${totalGames} jogos`;
+
+            head.append(title, meta);
+
+            const result = document.createElement("span");
+            result.className = "history-result";
+
+            if (champion) {
+              const crest = createCrest(champion.id, "crest crest-xs");
+              if (crest) result.appendChild(crest);
+              const label = document.createElement("span");
+              label.textContent = `${complete ? "Campeão" : "Líder"}: ${champion.name} · ${champion.pts} pts`;
+              result.appendChild(label);
+              if (!complete) result.title = "Campeonato encerrado antes de todos os jogos";
+            } else {
+              result.classList.add("empty");
+              result.textContent = "Sem jogos concluídos";
+            }
+
+            summary.append(head, result);
+            item.appendChild(summary);
+
+            const wrap = document.createElement("div");
+            wrap.className = "table-wrap history-table-wrap";
+            wrap.appendChild(createHistoryTable(stats));
+            item.appendChild(wrap);
+
+            fragment.appendChild(item);
+          });
+
+        els.historyBox.appendChild(fragment);
       }
 
       function updateProgress() {
@@ -1135,16 +1401,28 @@
 
       // Assinatura canônica: ignora a ordem das chaves dos placares,
       // para não re-renderizar sem necessidade a cada consulta.
-      function stateSignature(snapshot = state) {
-        const scores = {};
-        Object.keys(snapshot.scores).sort().forEach((key) => {
-          scores[key] = { a: snapshot.scores[key].a, b: snapshot.scores[key].b };
+      function sortedScores(scores) {
+        const sorted = {};
+        Object.keys(scores).sort().forEach((key) => {
+          sorted[key] = { a: scores[key].a, b: scores[key].b };
         });
+        return sorted;
+      }
+
+      function stateSignature(snapshot = state) {
         return JSON.stringify({
           players: snapshot.players,
           names: snapshot.names,
           doubleRound: snapshot.doubleRound,
-          scores,
+          scores: sortedScores(snapshot.scores),
+          history: snapshot.history.map((entry) => ({
+            id: entry.id,
+            savedAt: entry.savedAt,
+            players: entry.players,
+            names: entry.names,
+            doubleRound: entry.doubleRound,
+            scores: sortedScores(entry.scores),
+          })),
         });
       }
 
@@ -1172,6 +1450,7 @@
         state.names = next.names;
         state.doubleRound = next.doubleRound;
         state.scores = next.scores;
+        state.history = next.history;
         localDirty = false;
         refreshRounds();
         saveLocal();
@@ -1186,6 +1465,7 @@
         renderNames();
         renderRounds();
         renderStandings();
+        renderHistory();
       }
 
       async function pullRemote({ initial = false } = {}) {
@@ -1255,15 +1535,39 @@
 
       /* ---------- Controles ---------- */
 
-      function canDiscardScores(message) {
-        return !hasScores() || window.confirm(message);
+      function archiveCurrent() {
+        if (!hasScores()) return false;
+        state.history.unshift({
+          id: Date.now(),
+          savedAt: new Date().toISOString(),
+          players: state.players,
+          names: [...state.names],
+          doubleRound: state.doubleRound,
+          scores: JSON.parse(JSON.stringify(state.scores)),
+        });
+        return true;
+      }
+
+      function requestPassword(message) {
+        const value = window.prompt(`${message}\n\nDigite a senha:`);
+        if (value === null) return false;
+        if (value.trim().toLowerCase() === RESET_PASSWORD) return true;
+        window.alert("Senha incorreta. Nada foi alterado.");
+        return false;
+      }
+
+      function canDiscardScores(contextMessage) {
+        if (!hasScores()) return true;
+        if (!requestPassword(contextMessage)) return false;
+        archiveCurrent();
+        return true;
       }
 
       els.playerCount.addEventListener("change", () => {
         const next = clampInt(els.playerCount.value, MIN_PLAYERS, MAX_PLAYERS, DEFAULT_PLAYERS);
         if (next === state.players) return;
 
-        if (!canDiscardScores(`Mudar para ${next} jogadores vai apagar os placares já lançados. Continuar?`)) {
+        if (!canDiscardScores(`Mudar para ${next} jogadores encerra o campeonato atual e o salva em "Campeonatos anteriores".`)) {
           els.playerCount.value = String(state.players);
           return;
         }
@@ -1276,13 +1580,14 @@
         renderNames();
         renderRounds();
         renderStandings();
+        renderHistory();
       });
 
       els.doubleRound.addEventListener("change", () => {
         const next = els.doubleRound.checked;
         if (next === state.doubleRound) return;
 
-        if (!canDiscardScores("Alternar turno e returno vai apagar os placares já lançados. Continuar?")) {
+        if (!canDiscardScores('Alternar turno e returno encerra o campeonato atual e o salva em "Campeonatos anteriores".')) {
           els.doubleRound.checked = state.doubleRound;
           return;
         }
@@ -1293,15 +1598,17 @@
         save();
         renderRounds();
         renderStandings();
+        renderHistory();
       });
 
       els.resetScores.addEventListener("click", () => {
         if (!hasScores()) return;
-        if (!window.confirm("Zerar todos os placares?")) return;
+        if (!canDiscardScores('Zerar os placares encerra o campeonato atual e o salva em "Campeonatos anteriores".')) return;
         state.scores = {};
         save();
         renderRounds();
         renderStandings();
+        renderHistory();
       });
 
       /* ---------- Início ---------- */

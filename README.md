@@ -11,8 +11,10 @@ Página única (HTML + CSS + JavaScript, sem bibliotecas externas) para organiza
 - **Placares:** preencha os campos `×` de cada jogo; a classificação é recalculada na hora.
 - **Classificação:** pontos, vitórias, empates, derrotas, gols pró, gols contra, saldo e PTS.
 - **Critérios de desempate:** PTS, vitórias, saldo de gols, gols pró e nome.
-- **Salvamento automático:** os dados ficam no navegador (localStorage) e, se o Firebase estiver configurado, também no banco compartilhado. O botão **Zerar placares** limpa os resultados.
-- **Sincronização:** com a URL do Firebase preenchida, um placar lançado em um aparelho aparece nos outros em poucos segundos.
+- **Salvamento automático:** os dados ficam no navegador (localStorage) e, se o Firebase estiver configurado, também no banco compartilhado.
+- **Zerar com senha:** o botão **Zerar placares** pede a senha `zero`. Antes de limpar, o campeonato atual é salvo em **Campeonatos anteriores**.
+- **Histórico:** a seção no fim da página mostra data, formato, campeão (ou líder, se o campeonato não terminou) e a classificação final de cada campeonato encerrado.
+- **Sincronização:** com a URL do Firebase preenchida, um placar lançado em um aparelho aparece nos outros em poucos segundos — inclusive o histórico.
 - **Extras:** de 2 a 12 jogadores, opção de turno único e layout responsivo para celular.
 
 ## Como usar
@@ -21,6 +23,15 @@ Página única (HTML + CSS + JavaScript, sem bibliotecas externas) para organiza
 2. Confira os nomes dos jogadores (edite se precisar).
 3. Depois de cada jogo, digite o placar nos dois campos ao lado dos nomes.
 4. A tabela de classificação atualiza sozinha. Os dados continuam salvos ao fechar a página.
+
+## Zerar e campeonatos anteriores
+
+- A senha do botão **Zerar placares** é **`zero`** (definida em `RESET_PASSWORD` no `index.html`).
+- Ao zerar, o campeonato atual é salvo em **Campeonatos anteriores** antes de os placares serem limpos.
+- Se o campeonato não tiver todos os jogos, ele é arquivado como parcial e o histórico mostra **“Líder”** ou **“Sem jogos concluídos”**.
+- Mudar a quantidade de jogadores ou o turno/returno também pede a senha e arquiva o campeonato atual, se houver placares.
+- O histórico fica no mesmo banco do Firebase (quando configurado), então todos veem os campeonatos anteriores.
+- A senha é uma proteção simples contra clique acidental: ela fica visível no código da página, não é autenticação de verdade.
 
 ## Placares para todos (Firebase) — recomendado
 
