@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Campeonato Pontos Corridos (6 Jogadores)</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 960px; margin: 24px auto; padding: 0 16px; background: #111; color: #eee; }
+    h1, h2 { margin-bottom: 10px; }
+    .players { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+    input[type="text"] { padding: 8px; border-radius: 6px; border: 1px solid #444; background: #1d1d1d; color: #fff; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 24px; background: #181818; }
+    th, td { border: 1px solid #333; padding: 8px; text-align: center; }
+    th { background: #242424; }
+    td.name { text-align: left; font-weight: bold; }
+    .match { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; background: #181818; padding: 8px 12px; border-radius: 6px; }
+    .match input[type="number"] { width: 56px; padding: 6px; text-align: center; background: #242424; color: #fff; border: 1px solid #444; border-radius: 4px; }
+    button { padding: 10px 16px; border: 0; border-radius: 6px; background: #2e7d32; color: #fff; font-weight: bold; cursor: pointer; }
+    button.secondary { background: #444; margin-left: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Campeonato — Pontos Corridos (6 Jogadores)</h1>
+
+  <h2>Nomes</h2>
+  <div class="players" id="namesBox"></div>
+
+  <h2>Jogos (Turno Único)</h2>
+  <div id="matchesBox"></div>
+  <button onclick="resetScores()">Zerar placares</button>
+
+  <h2>Classificação</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>#</th><th>Jogador</th><th>J</th><th>V</th><th>E</th><th>D</th><th>GP</th><th>GC</th><th>SG</th><th>PTS</th>
+      </tr>
+    </thead>
+    <tbody id="standingsBody"></tbody>
+  </table>
+
+  <script>
+    const defaultNames = ["Jogador 1", "Jogador 2", "Jogador 3", "Jogador 4", "Jogador 5", "Jogador 6"];
+    const rounds = [
+      [[0,5],[1,4],[2,3]],
+      [[5,3],[4,0],[3,1]],
+      [[0,3],[1,5],[2,4]],
+      [[5,2],[0,4],[1,3]],
+      [[0,1],[2,5],[3,4]]
+    ];
+
+    const state = JSON.parse(localStorage.getItem("camp6_state") || "null") || {
+      names: [...defaultNames],
+      scores: {}
+    };
+
+    function save() {
+      localStorage.setItem("camp6_state", JSON.stringify(state));
+    }
+
+    function renderNames() {
+      const box = document.getElementById("namesBox");
+      box.innerHTML = "";
+      state.names.forEach((n, i) => {
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.value = n;
+        inp.oninput = () => { state.names[i] = inp.value || `Jogador ${i+1}`; save(); renderMatches(); renderStandings(); };
+        box.appendChild(inp);
+      });
+    }
+
+    function renderMatches() {
+      const box = document.getElementById("matchesBox");
+      box.innerHTML = "";
+      rounds.forEach((games, rIdx) => {
+        const title = document.createElement("div");
+        title.innerHTML = `<strong>Rodada ${rIdx + 1}</strong>`;
+        title.style.margin = "12px 0 6px";
+        box.appendChild(title);
+
+        games.forEach(([a, b], gIdx) => {
+          const key = `${rIdx}-${gIdx}`;
+          const sc = state.scores[key] || { a: "", b: "" };
+          const row = document.createElement("div");
+          row.className = "match";
+          row.innerHTML = `
+            <span style="flex:1;text-align:right">${state.names[a]}</span>
+            <input type="number" min="0" value="${sc.a}" data-key="${key}" data-side="a" />
+            <span>x</span>
+            <input type="number" min="0" value="${sc.b}" data-key="${key}" data-side="b" />
+            <span style="flex:1">${state.names[b]}</span>
+          `;
+          row.querySelectorAll("input").forEach(inp => {
+            inp.oninput = () => {
+              const k = inp.dataset.key;
+              state.scores[k] = state.scores[k] || { a: "", b: "" };
+              state.scores[k][inp.dataset.side] = inp.value === "" ? "" : Math.max(0, parseInt(inp.value, 10) || 0);
+              save();
+              renderStandings();
+            };
+          });
+          box.appendChild(row);
+        });
+      });
+    }
+
+    function renderStandings() {
+      const stats = state.names.map((name, id) => ({ id, name, j:0, v:0, e:0, d:0, gp:0, gc:0, sg:0, pts:0 }));
+      rounds.forEach((games, rIdx) => {
+        games.forEach(([a, b], gIdx) => {
+          const sc = state.scores[`${rIdx}-${gIdx}`];
+          if (!sc || sc.a === "" || sc.b === "") return;
+          const ga = Number(sc.a), gb = Number(sc.b);
+          stats[a].j++; stats[b].j++;
+          stats[a].gp += ga; stats[a].gc += gb;
+          stats[b].gp += gb; stats[b].gc += ga;
+          if (ga > gb) { stats[a].v++; stats[a].pts += 3; stats[b].d++; }
+          else if (gb > ga) { stats[b].v++; stats[b].pts += 3; stats[a].d++; }
+          else { stats[a].e++; stats[b].e++; stats[a].pts++; stats[b].pts++; }
+        });
+      });
+      stats.forEach(s => s.sg = s.gp - s.gc);
+      stats.sort((x, y) => y.pts - x.pts || y.v - x.v || y.sg - x.sg || y.gp - x.gp || x.name.localeCompare(y.name));
+
+      const body = document.getElementById("standingsBody");
+      body.innerHTML = stats.map((s, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td class="name">${s.name}</td>
+          <td>${s.j}</td><td>${s.v}</td><td>${s.e}</td><td>${s.d}</td>
+          <td>${s.gp}</td><td>${s.gc}</td><td>${s.sg}</td><td><strong>${s.pts}</strong></td>
+        </tr>
+      `).join("");
+    }
+
+    function resetScores() {
+      state.scores = {};
+      save();
+      renderMatches();
+      renderStandings();
+    }
+
+    renderNames();
+    renderMatches();
+    renderStandings();
+  </script>
+</body>
+</html>
