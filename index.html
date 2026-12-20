@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0a0e0b" />
+  <meta name="description" content="Chaveamento de campeonato em pontos corridos: rodadas geradas automaticamente, placares e classificação ao vivo." />
+  <title>Pontos Corridos — Chaveamento</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #0a0e0b;
+      --card: #121813;
+      --card-2: #18211b;
+      --line: #263029;
+      --line-soft: #1d261f;
+      --text: #eaf2ec;
+      --muted: #93a89a;
+      --accent: #4ade80;
+      --accent-2: #22c55e;
+      --accent-soft: rgba(74, 222, 128, 0.12);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { color-scheme: dark; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(900px 520px at 12% -12%, rgba(34, 197, 94, 0.16), transparent 60%),
+        radial-gradient(760px 420px at 105% -4%, rgba(74, 222, 128, 0.07), transparent 55%),
+        var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    ::selection { background: rgba(74, 222, 128, 0.28); }
+
+    /* ---------- Header ---------- */
+
+    .page-head {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 30px 20px 6px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .badge {
+      width: 54px;
+      height: 54px;
+      flex: none;
+      border-radius: 16px;
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      background: linear-gradient(150deg, var(--card-2), var(--card));
+      border: 1px solid var(--line);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(24px, 3.4vw, 34px);
+      line-height: 1.05;
+      letter-spacing: -0.025em;
+    }
+
+    .sub {
+      margin: 4px 0 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    /* ---------- Layout ---------- */
+
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 18px 20px 44px;
+      display: grid;
+      gap: 16px;
+    }
+
+    @media (min-width: 980px) {
+      main {
+        grid-template-columns: minmax(0, 1fr) 400px;
+        grid-template-rows: auto auto;
+        align-items: start;
+      }
+      .config { grid-column: 1 / -1; grid-row: 1; }
+      .rounds { grid-column: 1; grid-row: 2; }
+      .standings-card { grid-column: 2; grid-row: 2; position: sticky; top: 20px; }
+    }
+
+    .card {
+      background: linear-gradient(180deg, var(--card-2), var(--card));
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 15px;
+      letter-spacing: 0.02em;
+    }
+
+    /* ---------- Configuração ---------- */
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    select {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .switch {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .switch input {
+      width: 17px;
+      height: 17px;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .btn {
+      font: inherit;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    }
+
+    .btn:active { transform: translateY(1px); }
+
+    .btn.ghost {
+      background: transparent;
+      border-color: var(--line);
+      color: var(--text);
+    }
+
+    .btn.ghost:hover {
+      background: var(--card-2);
+      border-color: #33443a;
+    }
+
+    .btn.ghost:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    button:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--accent-2);
+      outline-offset: 2px;
+    }
+
+    .players {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+      gap: 10px;
+    }
+
+    .players input {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--card-2);
+      color: var(--text);
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .players input::placeholder {
+      color: #6c7f72;
+      font-weight: 500;
+    }
+
+    .players input:focus {
+      outline: none;
+      border-color: var(--accent-2);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    /* ---------- Classificação ---------- */
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--card-2);
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .pill.done {
+      color: var(--accent);
+      border-color: rgba(74, 222, 128, 0.35);
+      background: var(--accent-soft);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 0 -4px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    caption {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
+    thead th {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 6px 5px 9px;
+      border-bottom: 1px solid var(--line);
+      text-align: center;
+    }
+
+    thead th.name-h { text-align: left; }
+
+    tbody td {
+      padding: 9px 5px;
+      border-bottom: 1px solid var(--line-soft);
+      text-align: center;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    tbody tr:last-child td { border-bottom: 0; }
+
+    td.pos {
+      color: var(--muted);
+      font-weight: 600;
+      width: 24px;
+    }
+
+    td.name {
+      text-align: left;
+      font-weight: 600;
+      max-width: 150px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 13.5px;
+    }
+
+    td.pts {
+      font-weight: 800;
+      font-size: 14px;
+      color: var(--accent);
+    }
+
+    tr.leader { background: rgba(74, 222, 128, 0.07); }
+    tr.leader td.pos { color: var(--accent); }
+
+    .note {
+      margin: 12px 0 0;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    /* ---------- Jogos ---------- */
+
+    .rounds {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 282px), 1fr));
+      align-content: start;
+    }
+
+    .round {
+      background: linear-gradient(180deg, var(--card-2), var(--card));
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 13px 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    }
+
+    .round.done { border-color: rgba(74, 222, 128, 0.28); }
+
+    .round h3 {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 4px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .round-meta {
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-transform: none;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .round.done .round-meta { color: var(--accent); }
+
+    .match {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 7px;
+      padding: 7px 0;
+    }
+
+    .match + .match { border-top: 1px solid var(--line-soft); }
+
+    .team {
+      font-size: 13px;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+
+    .team.left { text-align: right; }
+    .team.right { text-align: left; }
+
+    .match.played .team { color: #c3d2c7; }
+
+    .match.played .team.winner {
+      color: var(--accent);
+      font-weight: 800;
+    }
+
+    .score {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .score input {
+      width: 42px;
+      height: 38px;
+      padding: 0;
+      text-align: center;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+    }
+
+    .score input::placeholder {
+      color: #5b6b60;
+      font-weight: 600;
+    }
+
+    .score input:focus {
+      outline: none;
+      border-color: var(--accent-2);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+      background: var(--card-2);
+    }
+
+    .score .x {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .match.played .score input {
+      border-color: rgba(74, 222, 128, 0.22);
+      background: rgba(74, 222, 128, 0.05);
+    }
+
+    /* ---------- Footer ---------- */
+
+    footer {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 20px 34px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #6f8377;
+    }
+
+    /* ---------- Responsivo ---------- */
+
+    @media (max-width: 600px) {
+      .page-head { padding: 22px 16px 4px; }
+      main { padding: 14px 16px 36px; }
+      .card { padding: 15px; }
+      .score input { width: 40px; height: 36px; }
+      footer { padding: 0 16px 28px; }
+    }
+
+    @media (max-width: 520px) {
+      .hide-sm { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="page-head">
+    <div class="badge" aria-hidden="true">⚽</div>
+    <div>
+      <h1>Pontos Corridos</h1>
+      <p class="sub">Chaveamento automático · classificação ao vivo</p>
+    </div>
+  </header>
+
+  <main>
+    <section class="card config" aria-labelledby="players-title">
+      <div class="card-head">
+        <h2 id="players-title">Nomes dos jogadores</h2>
+        <div class="controls">
+          <label class="field">
+            <span>Quantidade</span>
+            <select id="playerCount" aria-label="Quantidade de jogadores"></select>
+          </label>
+          <label class="switch">
+            <input type="checkbox" id="doubleRound" />
+            Turno e returno
+          </label>
+          <button type="button" class="btn ghost" id="resetScores">Zerar placares</button>
+        </div>
+      </div>
+      <div class="players" id="namesBox"></div>
+    </section>
+
+    <aside class="card standings-card" aria-labelledby="standings-title">
+      <div class="card-head">
+        <h2 id="standings-title">Classificação</h2>
+        <span class="pill" id="progress">0 de 0 jogos</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <caption>Classificação do campeonato</caption>
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col" class="name-h">Jogador</th>
+              <th scope="col">J</th>
+              <th scope="col">V</th>
+              <th scope="col">E</th>
+              <th scope="col">D</th>
+              <th scope="col" class="hide-sm">GP</th>
+              <th scope="col" class="hide-sm">GC</th>
+              <th scope="col">SG</th>
+              <th scope="col">PTS</th>
+            </tr>
+          </thead>
+          <tbody id="standingsBody"></tbody>
+        </table>
+      </div>
+      <p class="note">Desempate: pontos, vitórias, saldo de gols, gols pró e nome. Os dados ficam salvos neste navegador.</p>
+    </aside>
+
+    <section class="rounds" id="roundsBox" aria-label="Jogos por rodada"></section>
+  </main>
+
+  <footer>
+    <span>Preencha os placares para atualizar a classificação automaticamente.</span>
+    <span>Sem servidor · dados salvos no seu navegador</span>
+  </footer>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const STORAGE_KEY = "pontos-corridos-v1";
+      const MIN_PLAYERS = 2;
+      const MAX_PLAYERS = 12;
+      const DEFAULT_PLAYERS = 6;
+
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        playerCount: $("playerCount"),
+        doubleRound: $("doubleRound"),
+        resetScores: $("resetScores"),
+        namesBox: $("namesBox"),
+        roundsBox: $("roundsBox"),
+        standingsBody: $("standingsBody"),
+        progress: $("progress"),
+      };
+
+      const defaultName = (i) => `Jogador ${i + 1}`;
+      const nameOf = (i) => (state.names[i] || "").trim() || defaultName(i);
+
+      function clampInt(value, min, max, fallback) {
+        const n = Number.parseInt(value, 10);
+        if (!Number.isFinite(n)) return fallback;
+        return Math.min(max, Math.max(min, n));
+      }
+
+      function sanitizeScore(value) {
+        if (value === null || value === undefined) return "";
+        const digits = String(value).replace(/\D+/g, "").slice(0, 2);
+        return digits === "" ? "" : String(Math.min(99, Number.parseInt(digits, 10)));
+      }
+
+      /* Gera as rodadas pelo método do círculo (todos contra todos). */
+      function buildRounds(count, doubleRound) {
+        const ids = Array.from({ length: count }, (_, i) => i);
+        if (ids.length % 2 === 1) ids.push(-1); // folga para número ímpar
+        const size = ids.length;
+        const firstHalf = [];
+
+        for (let r = 0; r < size - 1; r++) {
+          const games = [];
+          for (let i = 0; i < size / 2; i++) {
+            const a = ids[i];
+            const b = ids[size - 1 - i];
+            if (a === -1 || b === -1) continue;
+            games.push(r % 2 === 0 ? [a, b] : [b, a]);
+          }
+          firstHalf.push(games);
+          ids.splice(1, 0, ids.pop()); // mantém o primeiro fixo e gira os demais
+        }
+
+        if (!doubleRound) return firstHalf;
+        return firstHalf.concat(firstHalf.map((games) => games.map(([a, b]) => [b, a])));
+      }
+
+      function loadState() {
+        let saved = null;
+        try {
+          saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        } catch (_) {
+          /* dados inválidos: recomeça */
+        }
+        if (!saved || typeof saved !== "object") saved = {};
+
+        const players = clampInt(saved.players, MIN_PLAYERS, MAX_PLAYERS, DEFAULT_PLAYERS);
+        const names = Array.from({ length: players }, (_, i) =>
+          typeof saved.names?.[i] === "string" ? saved.names[i] : defaultName(i)
+        );
+
+        const scores = {};
+        if (saved.scores && typeof saved.scores === "object") {
+          for (const [key, value] of Object.entries(saved.scores)) {
+            if (!value || typeof value !== "object") continue;
+            const a = sanitizeScore(value.a);
+            const b = sanitizeScore(value.b);
+            if (a !== "" || b !== "") scores[key] = { a, b };
+          }
+        }
+
+        return {
+          players,
+          names,
+          doubleRound: Boolean(saved.doubleRound),
+          scores,
+        };
+      }
+
+      const state = loadState();
+      let rounds = [];
+
+      function refreshRounds() {
+        rounds = buildRounds(state.players, state.doubleRound);
+        pruneScores();
+      }
+
+      function pruneScores() {
+        const valid = new Set();
+        rounds.forEach((games, r) => games.forEach((_, g) => valid.add(`${r}-${g}`)));
+        for (const key of Object.keys(state.scores)) {
+          if (!valid.has(key)) delete state.scores[key];
+        }
+      }
+
+      function save() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_) {
+          /* armazenamento indisponível (modo privado) */
+        }
+      }
+
+      const hasScores = () => Object.keys(state.scores).length > 0;
+
+      function playedResults() {
+        const results = [];
+        rounds.forEach((games, r) =>
+          games.forEach(([a, b], g) => {
+            const sc = state.scores[`${r}-${g}`];
+            if (!sc || sc.a === "" || sc.b === "") return;
+            results.push({ a, b, ga: Number(sc.a), gb: Number(sc.b) });
+          })
+        );
+        return results;
+      }
+
+      function computeStandings() {
+        const stats = state.names.map((_, id) => ({
+          id,
+          name: nameOf(id),
+          j: 0, v: 0, e: 0, d: 0,
+          gp: 0, gc: 0, sg: 0, pts: 0,
+        }));
+
+        for (const { a, b, ga, gb } of playedResults()) {
+          const A = stats[a];
+          const B = stats[b];
+          A.j++; B.j++;
+          A.gp += ga; A.gc += gb;
+          B.gp += gb; B.gc += ga;
+          if (ga > gb) {
+            A.v++; A.pts += 3; B.d++;
+          } else if (gb > ga) {
+            B.v++; B.pts += 3; A.d++;
+          } else {
+            A.e++; B.e++; A.pts++; B.pts++;
+          }
+        }
+
+        stats.forEach((s) => { s.sg = s.gp - s.gc; });
+
+        stats.sort((x, y) =>
+          y.pts - x.pts ||
+          y.v - x.v ||
+          y.sg - x.sg ||
+          y.gp - x.gp ||
+          x.name.localeCompare(y.name, "pt-BR", { sensitivity: "base" }) ||
+          x.id - y.id
+        );
+
+        return stats;
+      }
+
+      /* ---------- Renderização ---------- */
+
+      function renderNames() {
+        els.namesBox.textContent = "";
+        const fragment = document.createDocumentFragment();
+
+        state.names.forEach((value, i) => {
+          const input = document.createElement("input");
+          input.type = "text";
+          input.value = value;
+          input.maxLength = 24;
+          input.placeholder = defaultName(i);
+          input.autocomplete = "off";
+          input.spellcheck = false;
+          input.setAttribute("aria-label", `Nome do jogador ${i + 1}`);
+          input.addEventListener("input", () => {
+            state.names[i] = input.value;
+            save();
+            updateNameLabels();
+            renderStandings();
+          });
+          fragment.appendChild(input);
+        });
+
+        els.namesBox.appendChild(fragment);
+      }
+
+      function updateNameLabels() {
+        document.querySelectorAll(".team[data-player]").forEach((node) => {
+          node.textContent = nameOf(Number(node.dataset.player));
+        });
+        document.querySelectorAll("input[data-team]").forEach((input) => {
+          input.setAttribute("aria-label", `Gols de ${nameOf(Number(input.dataset.team))}`);
+        });
+      }
+
+      function createScoreInput(key, side, value, playerId) {
+        const input = document.createElement("input");
+        input.type = "text";
+        input.inputMode = "numeric";
+        input.pattern = "[0-9]*";
+        input.maxLength = 2;
+        input.value = value || "";
+        input.placeholder = "–";
+        input.autocomplete = "off";
+        input.dataset.key = key;
+        input.dataset.side = side;
+        input.dataset.team = String(playerId);
+        input.setAttribute("aria-label", `Gols de ${nameOf(playerId)}`);
+
+        input.addEventListener("input", () => {
+          const digits = input.value.replace(/\D+/g, "").slice(0, 2);
+          if (input.value !== digits) input.value = digits;
+          setScore(key, side, digits);
+        });
+
+        input.addEventListener("blur", () => {
+          if (input.value !== "") {
+            const normalized = String(Number(input.value));
+            if (input.value !== normalized) input.value = normalized;
+          }
+          setScore(key, side, input.value);
+        });
+
+        return input;
+      }
+
+      function setScore(key, side, digits) {
+        const current = state.scores[key] || { a: "", b: "" };
+        current[side] = digits;
+        if (current.a === "" && current.b === "") delete state.scores[key];
+        else state.scores[key] = current;
+
+        save();
+        refreshMatchVisuals();
+        renderStandings();
+      }
+
+      function renderRounds() {
+        els.roundsBox.textContent = "";
+        const fragment = document.createDocumentFragment();
+
+        rounds.forEach((games, r) => {
+          const card = document.createElement("section");
+          card.className = "round";
+          card.dataset.round = String(r);
+
+          const head = document.createElement("h3");
+          const title = document.createElement("span");
+          title.textContent = `Rodada ${r + 1}`;
+          const meta = document.createElement("span");
+          meta.className = "round-meta";
+          meta.textContent = `${games.length} ${games.length === 1 ? "jogo" : "jogos"}`;
+          head.append(title, meta);
+          card.appendChild(head);
+
+          games.forEach(([a, b], g) => {
+            const key = `${r}-${g}`;
+            const score = state.scores[key] || { a: "", b: "" };
+
+            const row = document.createElement("div");
+            row.className = "match";
+            row.dataset.key = key;
+
+            const left = document.createElement("span");
+            left.className = "team left";
+            left.dataset.player = String(a);
+            left.textContent = nameOf(a);
+
+            const middle = document.createElement("div");
+            middle.className = "score";
+
+            const cross = document.createElement("span");
+            cross.className = "x";
+            cross.textContent = "×";
+            cross.setAttribute("aria-hidden", "true");
+
+            middle.append(
+              createScoreInput(key, "a", score.a, a),
+              cross,
+              createScoreInput(key, "b", score.b, b)
+            );
+
+            const right = document.createElement("span");
+            right.className = "team right";
+            right.dataset.player = String(b);
+            right.textContent = nameOf(b);
+
+            row.append(left, middle, right);
+            card.appendChild(row);
+          });
+
+          fragment.appendChild(card);
+        });
+
+        els.roundsBox.appendChild(fragment);
+        refreshMatchVisuals();
+      }
+
+      function refreshMatchVisuals() {
+        document.querySelectorAll(".match").forEach((row) => {
+          const sc = state.scores[row.dataset.key] || { a: "", b: "" };
+          const played = sc.a !== "" && sc.b !== "";
+          row.classList.toggle("played", played);
+
+          const left = row.querySelector(".team.left");
+          const right = row.querySelector(".team.right");
+          left?.classList.remove("winner");
+          right?.classList.remove("winner");
+
+          if (played) {
+            const a = Number(sc.a);
+            const b = Number(sc.b);
+            if (a > b) left?.classList.add("winner");
+            else if (b > a) right?.classList.add("winner");
+          }
+        });
+
+        document.querySelectorAll(".round").forEach((card) => {
+          const rows = card.querySelectorAll(".match");
+          const done = rows.length > 0 && [...rows].every((row) => row.classList.contains("played"));
+          card.classList.toggle("done", done);
+
+          const meta = card.querySelector(".round-meta");
+          if (meta) {
+            meta.textContent = done
+              ? "concluída ✓"
+              : `${rows.length} ${rows.length === 1 ? "jogo" : "jogos"}`;
+          }
+        });
+      }
+
+      function renderStandings() {
+        const stats = computeStandings();
+        els.standingsBody.textContent = "";
+        const fragment = document.createDocumentFragment();
+
+        stats.forEach((s, index) => {
+          const tr = document.createElement("tr");
+          if (index === 0 && s.j > 0) tr.className = "leader";
+
+          const pos = document.createElement("td");
+          pos.className = "pos";
+          pos.textContent = String(index + 1);
+
+          const name = document.createElement("td");
+          name.className = "name";
+          name.textContent = s.name;
+          name.title = s.name;
+
+          tr.append(pos, name);
+
+          const cells = [
+            [s.j, ""],
+            [s.v, ""],
+            [s.e, ""],
+            [s.d, ""],
+            [s.gp, "hide-sm"],
+            [s.gc, "hide-sm"],
+            [s.sg > 0 ? `+${s.sg}` : String(s.sg), ""],
+            [s.pts, "pts"],
+          ];
+
+          cells.forEach(([value, cls]) => {
+            const td = document.createElement("td");
+            if (cls) td.className = cls;
+            td.textContent = String(value);
+            tr.appendChild(td);
+          });
+
+          fragment.appendChild(tr);
+        });
+
+        els.standingsBody.appendChild(fragment);
+        updateProgress();
+      }
+
+      function updateProgress() {
+        const total = rounds.reduce((sum, games) => sum + games.length, 0);
+        const played = playedResults().length;
+        els.progress.textContent = `${played} de ${total} ${total === 1 ? "jogo" : "jogos"}`;
+        els.progress.classList.toggle("done", total > 0 && played === total);
+        els.resetScores.disabled = !hasScores();
+      }
+
+      /* ---------- Controles ---------- */
+
+      function canDiscardScores(message) {
+        return !hasScores() || window.confirm(message);
+      }
+
+      els.playerCount.addEventListener("change", () => {
+        const next = clampInt(els.playerCount.value, MIN_PLAYERS, MAX_PLAYERS, DEFAULT_PLAYERS);
+        if (next === state.players) return;
+
+        if (!canDiscardScores(`Mudar para ${next} jogadores vai apagar os placares já lançados. Continuar?`)) {
+          els.playerCount.value = String(state.players);
+          return;
+        }
+
+        state.players = next;
+        state.names = Array.from({ length: next }, (_, i) => state.names[i] ?? defaultName(i));
+        state.scores = {};
+        refreshRounds();
+        save();
+        renderNames();
+        renderRounds();
+        renderStandings();
+      });
+
+      els.doubleRound.addEventListener("change", () => {
+        const next = els.doubleRound.checked;
+        if (next === state.doubleRound) return;
+
+        if (!canDiscardScores("Alternar turno e returno vai apagar os placares já lançados. Continuar?")) {
+          els.doubleRound.checked = state.doubleRound;
+          return;
+        }
+
+        state.doubleRound = next;
+        state.scores = {};
+        refreshRounds();
+        save();
+        renderRounds();
+        renderStandings();
+      });
+
+      els.resetScores.addEventListener("click", () => {
+        if (!hasScores()) return;
+        if (!window.confirm("Zerar todos os placares?")) return;
+        state.scores = {};
+        save();
+        renderRounds();
+        renderStandings();
+      });
+
+      /* ---------- Início ---------- */
+
+      for (let n = MIN_PLAYERS; n <= MAX_PLAYERS; n++) {
+        const option = document.createElement("option");
+        option.value = String(n);
+        option.textContent = String(n);
+        els.playerCount.appendChild(option);
+      }
+
+      refreshRounds();
+      els.playerCount.value = String(state.players);
+      els.doubleRound.checked = state.doubleRound;
+      renderNames();
+      renderRounds();
+      renderStandings();
+    })();
+  </script>
+</body>
+</html>
