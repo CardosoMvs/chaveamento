@@ -205,7 +205,7 @@
 
     .players {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
       gap: 10px;
     }
 
@@ -511,6 +511,26 @@
       color: #6f8377;
     }
 
+    .sync-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .sync-status .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #5b6b60;
+      flex: none;
+    }
+
+    .sync-status.ok { color: var(--accent); }
+    .sync-status.ok .dot { background: var(--accent); }
+
+    .sync-status.warn { color: #fbbf24; }
+    .sync-status.warn .dot { background: #fbbf24; }
+
     /* ---------- Responsivo ---------- */
 
     @media (max-width: 600px) {
@@ -585,7 +605,7 @@
           <tbody id="standingsBody"></tbody>
         </table>
       </div>
-      <p class="note">Desempate: pontos, vitórias, saldo de gols, gols pró e nome. Os dados ficam salvos neste navegador.</p>
+      <p class="note">Desempate: pontos, vitórias, saldo de gols, gols pró e nome. Salvamento automático.</p>
     </aside>
 
     <section class="rounds" id="roundsBox" aria-label="Jogos por rodada"></section>
@@ -593,7 +613,10 @@
 
   <footer>
     <span>Preencha os placares para atualizar a classificação automaticamente.</span>
-    <span>Sem servidor · dados salvos no seu navegador</span>
+    <span id="syncStatus" class="sync-status">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="syncText">Somente neste navegador</span>
+    </span>
   </footer>
 
   <script>
@@ -604,6 +627,17 @@
       const MIN_PLAYERS = 2;
       const MAX_PLAYERS = 12;
       const DEFAULT_PLAYERS = 6;
+
+      /*
+       * === Sincronização compartilhada (opcional) ===
+       * Para os placares aparecerem para todos, crie um Realtime Database
+       * gratuito no Firebase (passo a passo no README) e cole a URL abaixo,
+       * sem barra no final. Ex.:
+       * const FIREBASE_URL = "https://chaveamento-abc12-default-rtdb.firebaseio.com";
+       * Deixando vazio, os dados ficam salvos apenas neste navegador.
+       */
+      const FIREBASE_URL = "https://chave-f5150-default-rtdb.firebaseio.com";
+      const SYNC_INTERVAL = 4000;
       const DEFAULT_NAMES = ["Marcos", "Eduardo", "Gustavo", "Kayo", "Luiz", "João"];
       const DEFAULT_CLUBS = [
         { name: "Bayern de Munique", logo: "assets/logos/bayern.svg" },
@@ -623,11 +657,22 @@
         roundsBox: $("roundsBox"),
         standingsBody: $("standingsBody"),
         progress: $("progress"),
+        syncStatus: $("syncStatus"),
+        syncText: $("syncText"),
       };
 
       const defaultName = (i) => DEFAULT_NAMES[i] || `Jogador ${i + 1}`;
       const nameOf = (i) => (state.names[i] || "").trim() || defaultName(i);
       const clubOf = (i) => DEFAULT_CLUBS[i] || null;
+
+      const SYNC_URL = FIREBASE_URL.trim()
+        ? `${FIREBASE_URL.trim()
+            .replace(/\/+$/, "")
+            .replace(/\/chaveamento\.json$/i, "")}/chaveamento.json`
+        : "";
+      let pushTimer = null;
+      let lastRemoteJson = "";
+      let localDirty = false;
 
       function clampInt(value, min, max, fallback) {
         const n = Number.parseInt(value, 10);
@@ -664,6 +709,34 @@
         return firstHalf.concat(firstHalf.map((games) => games.map(([a, b]) => [b, a])));
       }
 
+      function normalizeState(saved) {
+        if (!saved || typeof saved !== "object") saved = {};
+
+        const players = clampInt(saved.players, MIN_PLAYERS, MAX_PLAYERS, DEFAULT_PLAYERS);
+        const names = Array.from({ length: players }, (_, i) =>
+          typeof saved.names?.[i] === "string" ? saved.names[i] : defaultName(i)
+        );
+        // padrão do campeonato: ida e volta
+        const doubleRound = typeof saved.doubleRound === "boolean" ? saved.doubleRound : true;
+
+        const validKeys = new Set();
+        buildRounds(players, doubleRound).forEach((games, r) =>
+          games.forEach((_, g) => validKeys.add(`${r}-${g}`))
+        );
+
+        const scores = {};
+        if (saved.scores && typeof saved.scores === "object") {
+          for (const [key, value] of Object.entries(saved.scores)) {
+            if (!value || typeof value !== "object" || !validKeys.has(key)) continue;
+            const a = sanitizeScore(value.a);
+            const b = sanitizeScore(value.b);
+            if (a !== "" || b !== "") scores[key] = { a, b };
+          }
+        }
+
+        return { players, names, doubleRound, scores };
+      }
+
       function loadState() {
         let saved = null;
         try {
@@ -671,30 +744,7 @@
         } catch (_) {
           /* dados inválidos: recomeça */
         }
-        if (!saved || typeof saved !== "object") saved = {};
-
-        const players = clampInt(saved.players, MIN_PLAYERS, MAX_PLAYERS, DEFAULT_PLAYERS);
-        const names = Array.from({ length: players }, (_, i) =>
-          typeof saved.names?.[i] === "string" ? saved.names[i] : defaultName(i)
-        );
-
-        const scores = {};
-        if (saved.scores && typeof saved.scores === "object") {
-          for (const [key, value] of Object.entries(saved.scores)) {
-            if (!value || typeof value !== "object") continue;
-            const a = sanitizeScore(value.a);
-            const b = sanitizeScore(value.b);
-            if (a !== "" || b !== "") scores[key] = { a, b };
-          }
-        }
-
-        return {
-          players,
-          names,
-          // padrão do campeonato: ida e volta
-          doubleRound: typeof saved.doubleRound === "boolean" ? saved.doubleRound : true,
-          scores,
-        };
+        return normalizeState(saved);
       }
 
       const state = loadState();
@@ -713,12 +763,20 @@
         }
       }
 
-      function save() {
+      function saveLocal() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (_) {
           /* armazenamento indisponível (modo privado) */
         }
+      }
+
+      function save() {
+        saveLocal();
+        if (!SYNC_URL) return;
+        localDirty = true;
+        clearTimeout(pushTimer);
+        pushTimer = setTimeout(pushRemote, 400);
       }
 
       const hasScores = () => Object.keys(state.scores).length > 0;
@@ -869,7 +927,8 @@
             const normalized = String(Number(input.value));
             if (input.value !== normalized) input.value = normalized;
           }
-          setScore(key, side, input.value);
+          const current = state.scores[key] || { a: "", b: "" };
+          if (current[side] !== input.value) setScore(key, side, input.value);
         });
 
         return input;
@@ -1066,6 +1125,134 @@
         els.resetScores.disabled = !hasScores();
       }
 
+      /* ---------- Sincronização compartilhada ---------- */
+
+      function setSyncStatus(text, mode = "") {
+        if (!els.syncText || !els.syncStatus) return;
+        els.syncText.textContent = text;
+        els.syncStatus.className = `sync-status${mode ? " " + mode : ""}`;
+      }
+
+      // Assinatura canônica: ignora a ordem das chaves dos placares,
+      // para não re-renderizar sem necessidade a cada consulta.
+      function stateSignature(snapshot = state) {
+        const scores = {};
+        Object.keys(snapshot.scores).sort().forEach((key) => {
+          scores[key] = { a: snapshot.scores[key].a, b: snapshot.scores[key].b };
+        });
+        return JSON.stringify({
+          players: snapshot.players,
+          names: snapshot.names,
+          doubleRound: snapshot.doubleRound,
+          scores,
+        });
+      }
+
+      async function pushRemote() {
+        if (!SYNC_URL) return;
+        const body = JSON.stringify(state);
+        try {
+          const response = await fetch(SYNC_URL, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body,
+            cache: "no-store",
+          });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          lastRemoteJson = stateSignature();
+          localDirty = false;
+          setSyncStatus("Sincronizado para todos", "ok");
+        } catch (_) {
+          setSyncStatus("Sem conexão com o Firebase — salvando aqui", "warn");
+        }
+      }
+
+      function applyRemoteState(next) {
+        state.players = next.players;
+        state.names = next.names;
+        state.doubleRound = next.doubleRound;
+        state.scores = next.scores;
+        localDirty = false;
+        refreshRounds();
+        saveLocal();
+        renderAll();
+        lastRemoteJson = stateSignature();
+        setSyncStatus("Sincronizado para todos", "ok");
+      }
+
+      function renderAll() {
+        els.playerCount.value = String(state.players);
+        els.doubleRound.checked = state.doubleRound;
+        renderNames();
+        renderRounds();
+        renderStandings();
+      }
+
+      async function pullRemote({ initial = false } = {}) {
+        if (!SYNC_URL) return;
+
+        const active = document.activeElement;
+        const typing = active && (active.tagName === "INPUT" || active.tagName === "SELECT");
+        if (!initial && typing) return;
+
+        try {
+          const response = await fetch(SYNC_URL, { cache: "no-store" });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const raw = await response.json();
+
+          if (raw === null) {
+            await pushRemote();
+            return;
+          }
+
+          const next = normalizeState(raw);
+          const signature = stateSignature(next);
+
+          if (signature === stateSignature() || signature === lastRemoteJson) {
+            lastRemoteJson = signature;
+            if (localDirty) await pushRemote();
+            else setSyncStatus("Sincronizado para todos", "ok");
+            return;
+          }
+
+          if (initial || !localDirty) applyRemoteState(next);
+          else await pushRemote();
+        } catch (_) {
+          setSyncStatus("Sem conexão com o Firebase — salvando aqui", "warn");
+        }
+      }
+
+      function initSync() {
+        if (!SYNC_URL) {
+          setSyncStatus("Somente neste navegador", "");
+          return;
+        }
+
+        setSyncStatus("Conectando…", "");
+        pullRemote({ initial: true });
+
+        setInterval(() => { pullRemote(); }, SYNC_INTERVAL);
+
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) pullRemote();
+        });
+
+        window.addEventListener("pagehide", () => {
+          if (!localDirty) return;
+          const body = JSON.stringify(state);
+          try {
+            fetch(SYNC_URL, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body,
+              keepalive: true,
+            });
+          } catch (_) {
+            /* já está salvo localmente */
+          }
+        });
+      }
+
       /* ---------- Controles ---------- */
 
       function canDiscardScores(message) {
@@ -1127,11 +1314,8 @@
       }
 
       refreshRounds();
-      els.playerCount.value = String(state.players);
-      els.doubleRound.checked = state.doubleRound;
-      renderNames();
-      renderRounds();
-      renderStandings();
+      renderAll();
+      initSync();
     })();
   </script>
 </body>
