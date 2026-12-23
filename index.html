@@ -2308,9 +2308,10 @@
 
       if (els.cupDraw) {
         els.cupDraw.addEventListener("click", () => {
-          if (hasCupScores() && !requestPassword("Sortear novos confrontos apaga os placares do mata-mata atual.")) {
-            return;
-          }
+          const message = hasCupScores()
+            ? "Sortear novos confrontos apaga os placares do mata-mata atual."
+            : "Sortear novos confrontos monta outra chave.";
+          if (!requestPassword(message)) return;
           state.cup.draw = makeCupDraw();
           state.cup.scores = {};
           state.cup.penalties = {};
