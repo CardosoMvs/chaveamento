@@ -19,10 +19,11 @@ Página única (HTML + CSS + JavaScript, sem bibliotecas externas) com duas abas
 
 ## Aba Mata-Mata
 
-- **Participantes fixos:** Kayo (Espanha), Marcos (França), Gustavo (Argentina), João (Inglaterra), Eduardo (Portugal) e Luiz (Alemanha).
-- **Sorteio aleatório:** o botão **Sortear confrontos** embaralha as seis seleções. Quatro jogam a primeira fase (dois confrontos) e duas avançam direto às semifinais.
-- **Ida e volta:** todos os confrontos têm jogo de ida e jogo de volta (mando invertido). O **agregado** dos dois jogos decide quem avança; se o agregado empatar, aparecem os campos de **pênaltis**.
-- **Chave:** primeira fase → semifinais → final. As vagas de quem ainda não se classificou aparecem como **“A definir”**.
+- **Participantes fixos:** Kayo (Espanha), Marcos (França), Gustavo (Argentina), Eduardo (Portugal) e Luiz (Alemanha). João está fora desta chave.
+- **Sorteio aleatório:** o botão **Sortear confrontos** embaralha as cinco seleções. Quatro jogam a primeira fase (dois confrontos) e uma avança direto às semifinais.
+- **Ida e volta:** primeira fase, semifinais e final têm jogo de ida e jogo de volta (mando invertido). O **agregado** dos dois jogos decide quem avança; se empatar, aparecem os campos de **pênaltis**.
+- **Repescagem em jogo único:** os dois perdedores da primeira fase jogam entre si uma única partida. O vencedor entra na semifinal no lugar do João; empate na repescagem também vai para os pênaltis.
+- **Chave:** primeira fase/repescagem → semifinais → final (6 confrontos, 11 jogos). As vagas de quem ainda não se classificou aparecem como **“A definir”**.
 - **Campeão:** ao preencher os dois jogos da final (e os pênaltis, se precisar), o campeão aparece no topo da chave.
 - **Zerar / sortear de novo:** pedem a senha `zero` quando já existe placar. Sortear de novo apaga os placares e monta outra chave.
 - **Sincronização:** o mata-mata usa o mesmo banco do pontos corridos, dentro da chave `cup` do documento `chaveamento` — as regras do Firebase continuam as mesmas.

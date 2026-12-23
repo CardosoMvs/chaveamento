@@ -1017,7 +1017,7 @@
           </div>
         </div>
         <div class="players" id="cupRoster"></div>
-        <p class="note">Sorteio aleatório: quatro jogadores disputam a primeira fase e dois avançam direto às semifinais. Cada confronto tem ida e volta e o placar agregado decide quem avança; empate no agregado vai para os pênaltis.</p>
+        <p class="note">Sorteio aleatório: quatro jogadores disputam a primeira fase em ida e volta e um avança direto às semifinais. Os dois perdedores da primeira fase jogam a <strong>repescagem em jogo único</strong>; o vencedor entra na semifinal no lugar do João, que está fora desta chave. Empate no agregado (ou na repescagem) vai para os pênaltis.</p>
       </section>
 
       <section class="card" aria-labelledby="cup-bracket-title">
@@ -1031,7 +1031,7 @@
     </div>
 
     <footer>
-      <span>Mata-mata: ida e volta · agregado decide · empate vai para os pênaltis.</span>
+      <span>Mata-mata: ida e volta · repescagem em jogo único · empate vai para os pênaltis.</span>
       <span id="cupSyncStatus" class="sync-status">
         <span class="dot" aria-hidden="true"></span>
         <span id="cupSyncText">Somente neste navegador</span>
@@ -1070,19 +1070,22 @@
       ];
 
       const CUP_PHASES = [
-        { title: "Primeira fase", ties: 2 },
+        { title: "Primeira fase / repescagem", ties: 3 }, // confrontos 1 e 2 + repescagem
         { title: "Semifinais", ties: 2 },
         { title: "Final", ties: 1 },
       ];
-      const CUP_TIES_TOTAL = 5;
+      const CUP_TIES_TOTAL = 6;
       const CUP_PLAYERS = [
-        { name: "Kayo", team: "Espanha", flag: "es" },
-        { name: "Marcos", team: "França", flag: "fr" },
-        { name: "Gustavo", team: "Argentina", flag: "ar" },
-        { name: "João", team: "Inglaterra", flag: "en" },
-        { name: "Eduardo", team: "Portugal", flag: "pt" },
-        { name: "Luiz", team: "Alemanha", flag: "de" },
+        { name: "Kayo", team: "Espanha", flag: "es", active: true },
+        { name: "Marcos", team: "França", flag: "fr", active: true },
+        { name: "Gustavo", team: "Argentina", flag: "ar", active: true },
+        { name: "João", team: "Inglaterra", flag: "en", active: false }, // fora desta chave
+        { name: "Eduardo", team: "Portugal", flag: "pt", active: true },
+        { name: "Luiz", team: "Alemanha", flag: "de", active: true },
       ];
+      const CUP_ACTIVE_IDS = CUP_PLAYERS
+        .map((player, id) => (player.active ? id : -1))
+        .filter((id) => id >= 0);
 
       const $ = (id) => document.getElementById(id);
       const els = {
@@ -1137,12 +1140,36 @@
       function isValidCupDraw(draw) {
         if (!draw || typeof draw !== "object") return false;
         if (!Array.isArray(draw.pairs) || draw.pairs.length !== 2) return false;
-        if (!Array.isArray(draw.byes) || draw.byes.length !== 2) return false;
+        if (!Array.isArray(draw.byes) || draw.byes.length !== 1) return false;
         if (!draw.pairs.every((pair) => Array.isArray(pair) && pair.length === 2)) return false;
         const ids = [...draw.pairs.flat(), ...draw.byes];
-        if (ids.length !== 6) return false;
-        if (!ids.every((id) => Number.isInteger(id) && id >= 0 && id < CUP_PLAYERS.length)) return false;
-        return new Set(ids).size === 6;
+        if (ids.length !== CUP_ACTIVE_IDS.length) return false;
+        if (!ids.every((id) => Number.isInteger(id) && CUP_ACTIVE_IDS.includes(id))) return false;
+        return new Set(ids).size === ids.length;
+      }
+
+      function cupTieLegs(phase, tie) {
+        return phase === 0 && tie === 2 ? 1 : 2;
+      }
+
+      function isValidCupScoreKey(key) {
+        const match = key.match(/^t(\d)-(\d)-l(\d)$/);
+        if (!match) return false;
+        const phase = Number(match[1]);
+        const tie = Number(match[2]);
+        const leg = Number(match[3]);
+        const tiesInPhase = phase === 0 ? 3 : phase === 1 ? 2 : phase === 2 ? 1 : 0;
+        if (tie >= tiesInPhase) return false;
+        return leg < cupTieLegs(phase, tie);
+      }
+
+      function isValidCupPenaltyKey(key) {
+        const match = key.match(/^p(\d)-(\d)$/);
+        if (!match) return false;
+        const phase = Number(match[1]);
+        const tie = Number(match[2]);
+        const tiesInPhase = phase === 0 ? 3 : phase === 1 ? 2 : phase === 2 ? 1 : 0;
+        return tie < tiesInPhase;
       }
 
       function randomInt(max) {
@@ -1160,14 +1187,14 @@
       }
 
       function makeCupDraw() {
-        const ids = CUP_PLAYERS.map((_, i) => i);
+        const ids = CUP_ACTIVE_IDS.slice();
         for (let i = ids.length - 1; i > 0; i--) {
           const j = randomInt(i + 1);
           [ids[i], ids[j]] = [ids[j], ids[i]];
         }
         return {
           pairs: [[ids[0], ids[1]], [ids[2], ids[3]]],
-          byes: [ids[4], ids[5]],
+          byes: [ids[4]],
         };
       }
 
@@ -1178,7 +1205,7 @@
         const scores = {};
         if (draw && raw.scores && typeof raw.scores === "object") {
           for (const [key, value] of Object.entries(raw.scores)) {
-            if (!/^t[0-2]-[01]-l[01]$/.test(key)) continue;
+            if (!isValidCupScoreKey(key)) continue;
             if (!value || typeof value !== "object") continue;
             const a = sanitizeScore(value.a);
             const b = sanitizeScore(value.b);
@@ -1189,7 +1216,7 @@
         const penalties = {};
         if (draw && raw.penalties && typeof raw.penalties === "object") {
           for (const [key, value] of Object.entries(raw.penalties)) {
-            if (!/^p[0-2]-[01]$/.test(key)) continue;
+            if (!isValidCupPenaltyKey(key)) continue;
             if (!value || typeof value !== "object") continue;
             const a = sanitizeScore(value.a);
             const b = sanitizeScore(value.b);
@@ -1805,24 +1832,40 @@
       function cupTieTeams(phase, tie) {
         const draw = state.cup.draw;
         if (!draw) return [null, null];
+
         if (phase === 0) {
-          const pair = draw.pairs[tie] || [];
-          return [pair[0] ?? null, pair[1] ?? null];
+          if (tie < 2) {
+            const pair = draw.pairs[tie] || [];
+            return [pair[0] ?? null, pair[1] ?? null];
+          }
+          // Repescagem: perdedores dos dois confrontos da primeira fase.
+          return [cupTieLoser(0, 0), cupTieLoser(0, 1)];
         }
+
         if (phase === 1) {
-          return [draw.byes[tie] ?? null, cupTieWinner(0, tie)];
+          if (tie === 0) return [cupTieWinner(0, 2), cupTieWinner(0, 0)];
+          return [draw.byes[0] ?? null, cupTieWinner(0, 1)];
         }
+
         return [cupTieWinner(1, 0), cupTieWinner(1, 1)];
+      }
+
+      function cupTieLoser(phase, tie) {
+        const info = cupTieInfo(phase, tie);
+        const winner = cupTieWinner(phase, tie);
+        if (winner === null || info.a === null || info.b === null) return null;
+        return winner === info.a ? info.b : info.a;
       }
 
       function cupTieInfo(phase, tie) {
         const [a, b] = cupTieTeams(phase, tie);
+        const legsTotal = cupTieLegs(phase, tie);
         let ga = 0;
         let gb = 0;
         let legs = 0;
 
         if (a !== null && b !== null) {
-          for (let leg = 0; leg < 2; leg++) {
+          for (let leg = 0; leg < legsTotal; leg++) {
             const score = state.cup.scores[`t${phase}-${tie}-l${leg}`];
             if (!score || score.a === "" || score.b === "") continue;
             legs++;
@@ -1836,7 +1879,7 @@
           }
         }
 
-        return { a, b, ga, gb, complete: a !== null && b !== null && legs === 2 };
+        return { a, b, ga, gb, complete: a !== null && b !== null && legs === legsTotal };
       }
 
       function cupTieWinner(phase, tie) {
@@ -1998,18 +2041,20 @@
 
         const title = document.createElement("span");
         title.textContent =
-          phase === 0 ? `Confronto ${tie + 1}` :
-          phase === 1 ? `Semifinal ${tie + 1}` :
-          "Final";
+          phase === 0
+            ? (tie < 2 ? `Confronto ${tie + 1}` : "Repescagem")
+            : phase === 1
+              ? `Semifinal ${tie + 1}`
+              : "Final";
 
         const tag = document.createElement("span");
         tag.className = "tie-tag";
-        tag.textContent = "ida e volta";
+        tag.textContent = cupTieLegs(phase, tie) === 1 ? "jogo único" : "ida e volta";
 
         head.append(title, tag);
         card.appendChild(head);
 
-        for (let leg = 0; leg < 2; leg++) {
+        for (let leg = 0; leg < cupTieLegs(phase, tie); leg++) {
           const row = document.createElement("div");
           row.className = "cup-leg";
 
@@ -2059,7 +2104,7 @@
         } else {
           const label = document.createElement("span");
           label.className = "cup-agg-label";
-          label.textContent = "Agregado";
+          label.textContent = cupTieLegs(phase, tie) === 1 ? "Jogo único" : "Agregado";
 
           const sideA = document.createElement("span");
           sideA.className = `cup-agg-side${winner === info.a ? " win" : ""}`;
@@ -2199,7 +2244,9 @@
         els.cupRoster.textContent = "";
         const fragment = document.createDocumentFragment();
 
-        CUP_PLAYERS.forEach((player, id) => {
+        CUP_ACTIVE_IDS.forEach((id) => {
+          const player = CUP_PLAYERS[id];
+
           const card = document.createElement("div");
           card.className = "player";
           card.appendChild(cupFlag(id));
