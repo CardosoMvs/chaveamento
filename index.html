@@ -1148,6 +1148,29 @@
         return new Set(ids).size === ids.length;
       }
 
+      /* Aceita também a chave antiga de 6 jogadores (João como folga),
+         convertendo para o formato atual de 5 jogadores com repescagem. */
+      function normalizeCupDraw(raw) {
+        if (isValidCupDraw(raw)) return raw;
+        if (!raw || typeof raw !== "object") return null;
+        if (!Array.isArray(raw.pairs) || raw.pairs.length !== 2) return null;
+        if (!Array.isArray(raw.byes) || raw.byes.length !== 2) return null;
+        if (!raw.pairs.every((pair) => Array.isArray(pair) && pair.length === 2)) return null;
+
+        const inactive = CUP_PLAYERS
+          .map((player, id) => (player.active ? -1 : id))
+          .filter((id) => id >= 0);
+        const ids = [...raw.pairs.flat(), ...raw.byes];
+        if (ids.length !== CUP_PLAYERS.length) return null;
+        if (!ids.every((id) => Number.isInteger(id) && id >= 0 && id < CUP_PLAYERS.length)) return null;
+        if (new Set(ids).size !== ids.length) return null;
+        if (!inactive.every((id) => raw.byes.includes(id))) return null;
+
+        const byes = raw.byes.filter((id) => !inactive.includes(id));
+        if (byes.length !== 1) return null;
+        return { pairs: raw.pairs, byes };
+      }
+
       function cupTieLegs(phase, tie) {
         return phase === 0 && tie === 2 ? 1 : 2;
       }
@@ -1200,7 +1223,7 @@
 
       function normalizeCup(raw) {
         if (!raw || typeof raw !== "object") raw = {};
-        const draw = isValidCupDraw(raw.draw) ? raw.draw : null;
+        const draw = normalizeCupDraw(raw.draw);
 
         const scores = {};
         if (draw && raw.scores && typeof raw.scores === "object") {
