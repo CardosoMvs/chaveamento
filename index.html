@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#0a0e0b" />
-  <meta name="description" content="Chaveamento de campeonato em pontos corridos: rodadas geradas automaticamente, placares e classificação ao vivo." />
-  <title>Pontos Corridos — Chaveamento</title>
+  <meta name="description" content="Chaveamento de campeonato em pontos corridos e mata-mata: rodadas e sorteio automáticos, placares e classificação ao vivo." />
+  <title>Chaveamento — Pontos Corridos e Mata-Mata</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E" />
   <style>
     :root {
@@ -596,6 +596,279 @@
       color: var(--muted);
     }
 
+    /* ---------- Abas ---------- */
+
+    .tabs {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 16px 20px 0;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tab {
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 9px 16px;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+    }
+
+    .tab:hover {
+      color: var(--text);
+      border-color: #33443a;
+    }
+
+    .tab[aria-selected="true"] {
+      color: var(--accent);
+      border-color: rgba(74, 222, 128, 0.4);
+      background: var(--accent-soft);
+    }
+
+    .view[hidden] { display: none; }
+
+    /* ---------- Mata-mata ---------- */
+
+    .cup-main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 18px 20px 0;
+      display: grid;
+      gap: 16px;
+    }
+
+    .bracket {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      align-items: start;
+    }
+
+    .phase {
+      display: grid;
+      gap: 10px;
+      align-content: start;
+    }
+
+    .phase-title {
+      padding: 0 2px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .tie {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.018);
+      padding: 10px 12px 12px;
+    }
+
+    .tie.done { border-color: rgba(74, 222, 128, 0.28); }
+
+    .tie-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 2px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .tie-head .tie-tag {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-transform: none;
+    }
+
+    .cup-leg {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 7px;
+      padding: 6px 0;
+    }
+
+    .cup-leg + .cup-leg { border-top: 1px solid var(--line-soft); }
+
+    .cup-team {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .cup-team.left { text-align: right; }
+    .cup-team.right { text-align: left; }
+
+    .cup-txt {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      line-height: 1.15;
+    }
+
+    .cup-team.left .cup-txt { align-items: flex-end; }
+    .cup-team.right .cup-txt { align-items: flex-start; }
+
+    .cup-name {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .cup-country {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .cup-team.win .cup-name { color: var(--accent); }
+
+    .cup-team.placeholder .cup-name {
+      color: var(--muted);
+      font-weight: 600;
+      font-style: italic;
+    }
+
+    .cup-tbd {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .cup-agg {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+      padding-top: 8px;
+      border-top: 1px solid var(--line-soft);
+      font-size: 11.5px;
+      color: #c3d2c7;
+    }
+
+    .cup-agg-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .cup-agg-side { font-variant-numeric: tabular-nums; }
+
+    .cup-agg-side.win {
+      color: var(--accent);
+      font-weight: 800;
+    }
+
+    .cup-agg-sep { color: var(--muted); }
+
+    .cup-pen {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--line);
+    }
+
+    .cup-pen .cup-agg-label { margin-right: auto; }
+
+    .cup-pen .score input {
+      width: 38px;
+      height: 34px;
+      font-size: 14px;
+    }
+
+    .cup-champion {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding: 12px 14px;
+      border: 1px solid rgba(74, 222, 128, 0.35);
+      border-radius: 12px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .cup-champion .flag {
+      width: 28px;
+      height: 19px;
+    }
+
+    .cup-empty {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .player-static-name {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    /* ---------- Bandeiras ---------- */
+
+    .flag {
+      flex: none;
+      width: 22px;
+      height: 15px;
+      border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+      background: #444;
+    }
+
+    .player .flag {
+      width: 28px;
+      height: 19px;
+    }
+
+    .flag-es { background: linear-gradient(180deg, #c60b1e 0 25%, #ffc400 25% 75%, #c60b1e 75% 100%); }
+    .flag-fr { background: linear-gradient(90deg, #0055a4 0 33.33%, #ffffff 33.33% 66.66%, #ef4135 66.66% 100%); }
+    .flag-ar { background: linear-gradient(180deg, #74acdf 0 33.33%, #ffffff 33.33% 66.66%, #74acdf 66.66% 100%); }
+    .flag-en {
+      background:
+        linear-gradient(90deg, transparent 43%, #ce1124 43% 57%, transparent 57%),
+        linear-gradient(180deg, transparent 38%, #ce1124 38% 62%, transparent 62%),
+        #ffffff;
+    }
+    .flag-pt { background: linear-gradient(90deg, #046a38 0 40%, #da291c 40% 100%); }
+    .flag-de { background: linear-gradient(180deg, #111111 0 33.33%, #dd0000 33.33% 66.66%, #ffce00 66.66% 100%); }
+
+    @media (max-width: 900px) {
+      .bracket { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    @media (max-width: 600px) {
+      .tabs { padding: 12px 16px 0; }
+      .cup-main { padding: 14px 16px 0; }
+    }
+
     /* ---------- Footer ---------- */
 
     footer {
@@ -655,11 +928,17 @@
       </svg>
     </div>
     <div>
-      <h1>Pontos Corridos</h1>
-      <p class="sub">Chaveamento automático · classificação ao vivo</p>
+      <h1>Chaveamento</h1>
+      <p class="sub">Pontos corridos e mata-mata · classificação ao vivo</p>
     </div>
   </header>
 
+  <nav class="tabs" role="tablist" aria-label="Campeonatos">
+    <button type="button" class="tab" id="tab-league" role="tab" aria-selected="true" aria-controls="view-league" data-view="league">Pontos Corridos</button>
+    <button type="button" class="tab" id="tab-cup" role="tab" aria-selected="false" aria-controls="view-cup" data-view="cup" tabindex="-1">Mata-Mata</button>
+  </nav>
+
+  <div class="view" id="view-league" role="tabpanel" aria-labelledby="tab-league">
   <main>
     <section class="card config" aria-labelledby="players-title">
       <div class="card-head">
@@ -725,6 +1004,40 @@
       <span id="syncText">Somente neste navegador</span>
     </span>
   </footer>
+  </div>
+
+  <div class="view" id="view-cup" role="tabpanel" aria-labelledby="tab-cup" hidden>
+    <div class="cup-main">
+      <section class="card" aria-labelledby="cup-roster-title">
+        <div class="card-head">
+          <h2 id="cup-roster-title">Mata-Mata · ida e volta</h2>
+          <div class="controls">
+            <button type="button" class="btn ghost" id="cupDraw">Sortear confrontos</button>
+            <button type="button" class="btn ghost" id="cupReset" disabled>Zerar placares</button>
+          </div>
+        </div>
+        <div class="players" id="cupRoster"></div>
+        <p class="note">Sorteio aleatório: quatro jogadores disputam a primeira fase e dois avançam direto às semifinais. Cada confronto tem ida e volta e o placar agregado decide quem avança; empate no agregado vai para os pênaltis.</p>
+      </section>
+
+      <section class="card" aria-labelledby="cup-bracket-title">
+        <div class="card-head">
+          <h2 id="cup-bracket-title">Chave</h2>
+          <span class="pill" id="cupProgress">0 de 5 confrontos</span>
+        </div>
+        <div class="cup-champion" id="cupChampion" hidden></div>
+        <div class="bracket" id="cupBracket"></div>
+      </section>
+    </div>
+
+    <footer>
+      <span>Mata-mata: ida e volta · agregado decide · empate vai para os pênaltis.</span>
+      <span id="cupSyncStatus" class="sync-status">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="cupSyncText">Somente neste navegador</span>
+      </span>
+    </footer>
+  </div>
 
   <script>
     (() => {
@@ -756,6 +1069,21 @@
         { name: "Paris Saint-Germain", logo: "assets/logos/psg.svg" },
       ];
 
+      const CUP_PHASES = [
+        { title: "Primeira fase", ties: 2 },
+        { title: "Semifinais", ties: 2 },
+        { title: "Final", ties: 1 },
+      ];
+      const CUP_TIES_TOTAL = 5;
+      const CUP_PLAYERS = [
+        { name: "Kayo", team: "Espanha", flag: "es" },
+        { name: "Marcos", team: "França", flag: "fr" },
+        { name: "Gustavo", team: "Argentina", flag: "ar" },
+        { name: "João", team: "Inglaterra", flag: "en" },
+        { name: "Eduardo", team: "Portugal", flag: "pt" },
+        { name: "Luiz", team: "Alemanha", flag: "de" },
+      ];
+
       const $ = (id) => document.getElementById(id);
       const els = {
         playerCount: $("playerCount"),
@@ -769,6 +1097,14 @@
         historyCount: $("historyCount"),
         syncStatus: $("syncStatus"),
         syncText: $("syncText"),
+        cupRoster: $("cupRoster"),
+        cupBracket: $("cupBracket"),
+        cupProgress: $("cupProgress"),
+        cupChampion: $("cupChampion"),
+        cupDraw: $("cupDraw"),
+        cupReset: $("cupReset"),
+        cupSyncStatus: $("cupSyncStatus"),
+        cupSyncText: $("cupSyncText"),
       };
 
       const defaultName = (i) => DEFAULT_NAMES[i] || `Jogador ${i + 1}`;
@@ -794,6 +1130,74 @@
         if (value === null || value === undefined) return "";
         const digits = String(value).replace(/\D+/g, "").slice(0, 2);
         return digits === "" ? "" : String(Math.min(99, Number.parseInt(digits, 10)));
+      }
+
+      /* ---------- Mata-mata: sorteio e estado ---------- */
+
+      function isValidCupDraw(draw) {
+        if (!draw || typeof draw !== "object") return false;
+        if (!Array.isArray(draw.pairs) || draw.pairs.length !== 2) return false;
+        if (!Array.isArray(draw.byes) || draw.byes.length !== 2) return false;
+        if (!draw.pairs.every((pair) => Array.isArray(pair) && pair.length === 2)) return false;
+        const ids = [...draw.pairs.flat(), ...draw.byes];
+        if (ids.length !== 6) return false;
+        if (!ids.every((id) => Number.isInteger(id) && id >= 0 && id < CUP_PLAYERS.length)) return false;
+        return new Set(ids).size === 6;
+      }
+
+      function randomInt(max) {
+        if (window.crypto && window.crypto.getRandomValues) {
+          const buffer = new Uint32Array(1);
+          const limit = Math.floor(0x100000000 / max) * max;
+          let value;
+          do {
+            window.crypto.getRandomValues(buffer);
+            value = buffer[0];
+          } while (value >= limit);
+          return value % max;
+        }
+        return Math.floor(Math.random() * max);
+      }
+
+      function makeCupDraw() {
+        const ids = CUP_PLAYERS.map((_, i) => i);
+        for (let i = ids.length - 1; i > 0; i--) {
+          const j = randomInt(i + 1);
+          [ids[i], ids[j]] = [ids[j], ids[i]];
+        }
+        return {
+          pairs: [[ids[0], ids[1]], [ids[2], ids[3]]],
+          byes: [ids[4], ids[5]],
+        };
+      }
+
+      function normalizeCup(raw) {
+        if (!raw || typeof raw !== "object") raw = {};
+        const draw = isValidCupDraw(raw.draw) ? raw.draw : null;
+
+        const scores = {};
+        if (draw && raw.scores && typeof raw.scores === "object") {
+          for (const [key, value] of Object.entries(raw.scores)) {
+            if (!/^t[0-2]-[01]-l[01]$/.test(key)) continue;
+            if (!value || typeof value !== "object") continue;
+            const a = sanitizeScore(value.a);
+            const b = sanitizeScore(value.b);
+            if (a !== "" || b !== "") scores[key] = { a, b };
+          }
+        }
+
+        const penalties = {};
+        if (draw && raw.penalties && typeof raw.penalties === "object") {
+          for (const [key, value] of Object.entries(raw.penalties)) {
+            if (!/^p[0-2]-[01]$/.test(key)) continue;
+            if (!value || typeof value !== "object") continue;
+            const a = sanitizeScore(value.a);
+            const b = sanitizeScore(value.b);
+            if (a !== "" || b !== "") penalties[key] = { a, b };
+          }
+        }
+
+        return { draw, scores, penalties };
       }
 
       /* Gera as rodadas pelo método do círculo (todos contra todos). */
@@ -880,7 +1284,9 @@
           ? saved.history.map(normalizeHistoryEntry).filter(Boolean)
           : [];
 
-        return { players, names, doubleRound, scores, history };
+        const cup = normalizeCup(saved.cup);
+
+        return { players, names, doubleRound, scores, history, cup };
       }
 
       function loadState() {
@@ -1391,12 +1797,479 @@
         els.resetScores.disabled = !hasScores();
       }
 
+      /* ---------- Mata-mata: chave ---------- */
+
+      const cupPlayerName = (id) => CUP_PLAYERS[id]?.name || `Jogador ${id + 1}`;
+      const cupPlayerTeam = (id) => CUP_PLAYERS[id]?.team || "Seleção";
+
+      function cupTieTeams(phase, tie) {
+        const draw = state.cup.draw;
+        if (!draw) return [null, null];
+        if (phase === 0) {
+          const pair = draw.pairs[tie] || [];
+          return [pair[0] ?? null, pair[1] ?? null];
+        }
+        if (phase === 1) {
+          return [draw.byes[tie] ?? null, cupTieWinner(0, tie)];
+        }
+        return [cupTieWinner(1, 0), cupTieWinner(1, 1)];
+      }
+
+      function cupTieInfo(phase, tie) {
+        const [a, b] = cupTieTeams(phase, tie);
+        let ga = 0;
+        let gb = 0;
+        let legs = 0;
+
+        if (a !== null && b !== null) {
+          for (let leg = 0; leg < 2; leg++) {
+            const score = state.cup.scores[`t${phase}-${tie}-l${leg}`];
+            if (!score || score.a === "" || score.b === "") continue;
+            legs++;
+            if (leg === 0) {
+              ga += Number(score.a);
+              gb += Number(score.b);
+            } else {
+              gb += Number(score.a);
+              ga += Number(score.b);
+            }
+          }
+        }
+
+        return { a, b, ga, gb, complete: a !== null && b !== null && legs === 2 };
+      }
+
+      function cupTieWinner(phase, tie) {
+        const info = cupTieInfo(phase, tie);
+        if (info.a === null || info.b === null || !info.complete) return null;
+        if (info.ga > info.gb) return info.a;
+        if (info.gb > info.ga) return info.b;
+
+        const penalties = state.cup.penalties[`p${phase}-${tie}`];
+        if (!penalties || penalties.a === "" || penalties.b === "") return null;
+        const pa = Number(penalties.a);
+        const pb = Number(penalties.b);
+        if (pa > pb) return info.a;
+        if (pb > pa) return info.b;
+        return null;
+      }
+
+      function cupFlag(id) {
+        const flag = document.createElement("span");
+        flag.className = `flag flag-${CUP_PLAYERS[id]?.flag || "xx"}`;
+        flag.setAttribute("aria-hidden", "true");
+        return flag;
+      }
+
+      function createCupTeamCell(id, side, winner) {
+        const cell = document.createElement("span");
+        cell.className = `cup-team ${side}${winner === id ? " win" : ""}`;
+
+        const text = document.createElement("span");
+        text.className = "cup-txt";
+
+        const name = document.createElement("span");
+        name.className = "cup-name";
+        name.textContent = cupPlayerName(id);
+
+        const team = document.createElement("span");
+        team.className = "cup-country";
+        team.textContent = cupPlayerTeam(id);
+
+        text.append(name, team);
+
+        if (side === "left") cell.append(text, cupFlag(id));
+        else cell.append(cupFlag(id), text);
+
+        cell.title = `${cupPlayerName(id)} · ${cupPlayerTeam(id)}`;
+        return cell;
+      }
+
+      function createCupPlaceholderCell(side) {
+        const cell = document.createElement("span");
+        cell.className = `cup-team ${side} placeholder`;
+
+        const text = document.createElement("span");
+        text.className = "cup-txt";
+
+        const name = document.createElement("span");
+        name.className = "cup-name";
+        name.textContent = "A definir";
+
+        text.appendChild(name);
+        cell.appendChild(text);
+        return cell;
+      }
+
+      function createCupNumberInput(value, label) {
+        const input = document.createElement("input");
+        input.type = "text";
+        input.inputMode = "numeric";
+        input.pattern = "[0-9]*";
+        input.maxLength = 2;
+        input.value = value || "";
+        input.placeholder = "–";
+        input.autocomplete = "off";
+        input.spellcheck = false;
+        input.setAttribute("aria-label", label);
+        return input;
+      }
+
+      function createCupScoreInput(key, side, value, playerId) {
+        const input = createCupNumberInput(value, `Gols de ${cupPlayerName(playerId)}`);
+        input.dataset.key = key;
+        input.dataset.side = side;
+
+        input.addEventListener("input", () => {
+          const digits = input.value.replace(/\D+/g, "").slice(0, 2);
+          if (input.value !== digits) input.value = digits;
+          setCupScore(key, side, digits);
+        });
+
+        input.addEventListener("blur", () => {
+          if (input.value !== "") {
+            const normalized = String(Number(input.value));
+            if (input.value !== normalized) input.value = normalized;
+          }
+          const current = state.cup.scores[key] || { a: "", b: "" };
+          if (current[side] !== input.value) setCupScore(key, side, input.value);
+        });
+
+        return input;
+      }
+
+      function createCupPenaltyInput(key, side, value, playerId) {
+        const input = createCupNumberInput(value, `Pênaltis de ${cupPlayerName(playerId)}`);
+        input.dataset.penKey = key;
+        input.dataset.side = side;
+
+        input.addEventListener("input", () => {
+          const digits = input.value.replace(/\D+/g, "").slice(0, 2);
+          if (input.value !== digits) input.value = digits;
+          setCupPenalty(key, side, digits);
+        });
+
+        input.addEventListener("blur", () => {
+          if (input.value !== "") {
+            const normalized = String(Number(input.value));
+            if (input.value !== normalized) input.value = normalized;
+          }
+          const current = state.cup.penalties[key] || { a: "", b: "" };
+          if (current[side] !== input.value) setCupPenalty(key, side, input.value);
+        });
+
+        return input;
+      }
+
+      function setCupScore(key, side, digits) {
+        const current = state.cup.scores[key] || { a: "", b: "" };
+        if (current[side] === digits) return;
+        current[side] = digits;
+        if (current.a === "" && current.b === "") delete state.cup.scores[key];
+        else state.cup.scores[key] = current;
+
+        const match = key.match(/^t(\d)-(\d)-l\d$/);
+        if (match) delete state.cup.penalties[`p${match[1]}-${match[2]}`];
+
+        save();
+        renderCupBracket({ key, side });
+      }
+
+      function setCupPenalty(key, side, digits) {
+        const current = state.cup.penalties[key] || { a: "", b: "" };
+        if (current[side] === digits) return;
+        current[side] = digits;
+        if (current.a === "" && current.b === "") delete state.cup.penalties[key];
+        else state.cup.penalties[key] = current;
+
+        save();
+        renderCupBracket({ penKey: key, side });
+      }
+
+      function createCupTie(phase, tie) {
+        const info = cupTieInfo(phase, tie);
+        const winner = cupTieWinner(phase, tie);
+
+        const card = document.createElement("div");
+        card.className = `tie${winner !== null ? " done" : ""}`;
+
+        const head = document.createElement("div");
+        head.className = "tie-head";
+
+        const title = document.createElement("span");
+        title.textContent =
+          phase === 0 ? `Confronto ${tie + 1}` :
+          phase === 1 ? `Semifinal ${tie + 1}` :
+          "Final";
+
+        const tag = document.createElement("span");
+        tag.className = "tie-tag";
+        tag.textContent = "ida e volta";
+
+        head.append(title, tag);
+        card.appendChild(head);
+
+        for (let leg = 0; leg < 2; leg++) {
+          const row = document.createElement("div");
+          row.className = "cup-leg";
+
+          const leftId = leg === 0 ? info.a : info.b;
+          const rightId = leg === 0 ? info.b : info.a;
+          const key = `t${phase}-${tie}-l${leg}`;
+
+          const leftCell = leftId === null
+            ? createCupPlaceholderCell("left")
+            : createCupTeamCell(leftId, "left", winner);
+
+          const rightCell = rightId === null
+            ? createCupPlaceholderCell("right")
+            : createCupTeamCell(rightId, "right", winner);
+
+          const middle = document.createElement("div");
+          middle.className = "score";
+
+          if (leftId === null || rightId === null) {
+            middle.classList.add("cup-tbd");
+            middle.textContent = "–";
+          } else {
+            const score = state.cup.scores[key] || { a: "", b: "" };
+            const cross = document.createElement("span");
+            cross.className = "x";
+            cross.textContent = "×";
+            cross.setAttribute("aria-hidden", "true");
+            middle.append(
+              createCupScoreInput(key, "a", score.a, leftId),
+              cross,
+              createCupScoreInput(key, "b", score.b, rightId)
+            );
+          }
+
+          row.append(leftCell, middle, rightCell);
+          card.appendChild(row);
+        }
+
+        const aggregate = document.createElement("div");
+        aggregate.className = "cup-agg";
+
+        if (info.a === null || info.b === null) {
+          const label = document.createElement("span");
+          label.className = "cup-agg-label";
+          label.textContent = "Aguardando definição";
+          aggregate.appendChild(label);
+        } else {
+          const label = document.createElement("span");
+          label.className = "cup-agg-label";
+          label.textContent = "Agregado";
+
+          const sideA = document.createElement("span");
+          sideA.className = `cup-agg-side${winner === info.a ? " win" : ""}`;
+          sideA.textContent = `${cupPlayerName(info.a)} ${info.ga}`;
+
+          const separator = document.createElement("span");
+          separator.className = "cup-agg-sep";
+          separator.textContent = "×";
+
+          const sideB = document.createElement("span");
+          sideB.className = `cup-agg-side${winner === info.b ? " win" : ""}`;
+          sideB.textContent = `${info.gb} ${cupPlayerName(info.b)}`;
+
+          aggregate.append(label, sideA, separator, sideB);
+        }
+
+        card.appendChild(aggregate);
+
+        if (info.complete && info.ga === info.gb) {
+          const key = `p${phase}-${tie}`;
+          const values = state.cup.penalties[key] || { a: "", b: "" };
+
+          const row = document.createElement("div");
+          row.className = "cup-pen";
+
+          const label = document.createElement("span");
+          label.className = "cup-agg-label";
+          label.textContent = "Pênaltis";
+
+          const scoreBox = document.createElement("div");
+          scoreBox.className = "score";
+
+          const cross = document.createElement("span");
+          cross.className = "x";
+          cross.textContent = "×";
+          cross.setAttribute("aria-hidden", "true");
+
+          scoreBox.append(
+            createCupPenaltyInput(key, "a", values.a, info.a),
+            cross,
+            createCupPenaltyInput(key, "b", values.b, info.b)
+          );
+
+          row.append(label, scoreBox);
+          card.appendChild(row);
+        }
+
+        return card;
+      }
+
+      function renderCupBracket(focus) {
+        if (!els.cupBracket) return;
+        els.cupBracket.textContent = "";
+
+        if (!state.cup.draw) {
+          const empty = document.createElement("p");
+          empty.className = "cup-empty";
+          empty.textContent = "Clique em “Sortear confrontos” para montar a chave.";
+          els.cupBracket.appendChild(empty);
+          renderCupChampion();
+          updateCupProgress();
+          return;
+        }
+
+        CUP_PHASES.forEach((phase, p) => {
+          const column = document.createElement("div");
+          column.className = "phase";
+
+          const title = document.createElement("div");
+          title.className = "phase-title";
+          title.textContent = phase.title;
+          column.appendChild(title);
+
+          for (let tie = 0; tie < phase.ties; tie++) {
+            column.appendChild(createCupTie(p, tie));
+          }
+
+          els.cupBracket.appendChild(column);
+        });
+
+        renderCupChampion();
+        updateCupProgress();
+
+        if (focus) {
+          const input = focus.penKey
+            ? els.cupBracket.querySelector(`input[data-pen-key="${focus.penKey}"][data-side="${focus.side}"]`)
+            : els.cupBracket.querySelector(`input[data-key="${focus.key}"][data-side="${focus.side}"]`);
+          if (input) {
+            input.focus();
+            const end = input.value.length;
+            try { input.setSelectionRange(end, end); } catch (_) { /* campo numérico */ }
+          }
+        }
+      }
+
+      function renderCupChampion() {
+        if (!els.cupChampion) return;
+        const winner = state.cup.draw ? cupTieWinner(2, 0) : null;
+        els.cupChampion.textContent = "";
+
+        if (winner === null) {
+          els.cupChampion.hidden = true;
+          return;
+        }
+
+        const label = document.createElement("span");
+        label.textContent = `Campeão: ${cupPlayerName(winner)} · ${cupPlayerTeam(winner)}`;
+
+        els.cupChampion.append(cupFlag(winner), label);
+        els.cupChampion.hidden = false;
+      }
+
+      function updateCupProgress() {
+        let done = 0;
+        if (state.cup.draw) {
+          CUP_PHASES.forEach((phase, p) => {
+            for (let tie = 0; tie < phase.ties; tie++) {
+              if (cupTieWinner(p, tie) !== null) done++;
+            }
+          });
+        }
+
+        if (els.cupProgress) {
+          els.cupProgress.textContent = `${done} de ${CUP_TIES_TOTAL} confrontos`;
+          els.cupProgress.classList.toggle("done", done === CUP_TIES_TOTAL);
+        }
+
+        if (els.cupReset) {
+          els.cupReset.disabled =
+            Object.keys(state.cup.scores).length === 0 &&
+            Object.keys(state.cup.penalties).length === 0;
+        }
+      }
+
+      function renderCupRoster() {
+        if (!els.cupRoster) return;
+        els.cupRoster.textContent = "";
+        const fragment = document.createDocumentFragment();
+
+        CUP_PLAYERS.forEach((player, id) => {
+          const card = document.createElement("div");
+          card.className = "player";
+          card.appendChild(cupFlag(id));
+
+          const fields = document.createElement("div");
+          fields.className = "player-fields";
+
+          const name = document.createElement("span");
+          name.className = "player-static-name";
+          name.textContent = player.name;
+
+          const team = document.createElement("span");
+          team.className = "club-name";
+          team.textContent = player.team;
+
+          fields.append(name, team);
+          card.appendChild(fields);
+          fragment.appendChild(card);
+        });
+
+        els.cupRoster.appendChild(fragment);
+      }
+
+      function hasCupScores() {
+        return Object.keys(state.cup.scores).length > 0 ||
+          Object.keys(state.cup.penalties).length > 0;
+      }
+
+      function ensureCupDraw() {
+        if (!state.cup.draw) {
+          state.cup.draw = makeCupDraw();
+          save();
+        }
+        renderCupBracket();
+      }
+
+      if (els.cupDraw) {
+        els.cupDraw.addEventListener("click", () => {
+          if (hasCupScores() && !requestPassword("Sortear novos confrontos apaga os placares do mata-mata atual.")) {
+            return;
+          }
+          state.cup.draw = makeCupDraw();
+          state.cup.scores = {};
+          state.cup.penalties = {};
+          save();
+          renderCupBracket();
+        });
+      }
+
+      if (els.cupReset) {
+        els.cupReset.addEventListener("click", () => {
+          if (!hasCupScores()) return;
+          if (!requestPassword("Zerar os placares do mata-mata.")) return;
+          state.cup.scores = {};
+          state.cup.penalties = {};
+          save();
+          renderCupBracket();
+        });
+      }
+
       /* ---------- Sincronização compartilhada ---------- */
 
       function setSyncStatus(text, mode = "") {
         if (!els.syncText || !els.syncStatus) return;
         els.syncText.textContent = text;
         els.syncStatus.className = `sync-status${mode ? " " + mode : ""}`;
+        if (els.cupSyncText && els.cupSyncStatus) {
+          els.cupSyncText.textContent = text;
+          els.cupSyncStatus.className = `sync-status${mode ? " " + mode : ""}`;
+        }
       }
 
       // Assinatura canônica: ignora a ordem das chaves dos placares,
@@ -1423,6 +2296,11 @@
             doubleRound: entry.doubleRound,
             scores: sortedScores(entry.scores),
           })),
+          cup: {
+            draw: snapshot.cup?.draw ?? null,
+            scores: sortedScores(snapshot.cup?.scores ?? {}),
+            penalties: sortedScores(snapshot.cup?.penalties ?? {}),
+          },
         });
       }
 
@@ -1451,6 +2329,7 @@
         state.doubleRound = next.doubleRound;
         state.scores = next.scores;
         state.history = next.history;
+        state.cup = next.cup;
         localDirty = false;
         refreshRounds();
         saveLocal();
@@ -1466,6 +2345,7 @@
         renderRounds();
         renderStandings();
         renderHistory();
+        renderCupBracket();
       }
 
       async function pullRemote({ initial = false } = {}) {
@@ -1505,11 +2385,12 @@
       function initSync() {
         if (!SYNC_URL) {
           setSyncStatus("Somente neste navegador", "");
+          ensureCupDraw();
           return;
         }
 
         setSyncStatus("Conectando…", "");
-        pullRemote({ initial: true });
+        pullRemote({ initial: true }).finally(ensureCupDraw);
 
         setInterval(() => { pullRemote(); }, SYNC_INTERVAL);
 
@@ -1621,8 +2502,61 @@
       }
 
       refreshRounds();
+      renderCupRoster();
       renderAll();
       initSync();
+    })();
+  </script>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const tabs = [...document.querySelectorAll(".tab")];
+      const views = {
+        league: document.getElementById("view-league"),
+        cup: document.getElementById("view-cup"),
+      };
+
+      function activate(name) {
+        if (!views[name]) name = "league";
+
+        tabs.forEach((tab) => {
+          const selected = tab.dataset.view === name;
+          tab.setAttribute("aria-selected", String(selected));
+          tab.tabIndex = selected ? 0 : -1;
+        });
+
+        Object.entries(views).forEach(([key, view]) => {
+          view.hidden = key !== name;
+        });
+
+        try {
+          localStorage.setItem("chaveamento-tab", name);
+        } catch (_) {
+          /* armazenamento indisponível */
+        }
+      }
+
+      tabs.forEach((tab, index) => {
+        tab.addEventListener("click", () => activate(tab.dataset.view));
+        tab.addEventListener("keydown", (event) => {
+          if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+          event.preventDefault();
+          const step = event.key === "ArrowRight" ? 1 : -1;
+          const next = tabs[(index + step + tabs.length) % tabs.length];
+          next.focus();
+          activate(next.dataset.view);
+        });
+      });
+
+      let saved = "league";
+      try {
+        saved = localStorage.getItem("chaveamento-tab") || "league";
+      } catch (_) {
+        /* armazenamento indisponível */
+      }
+      activate(saved);
     })();
   </script>
 </body>

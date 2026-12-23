@@ -1,6 +1,6 @@
 # Pontos Corridos — Chaveamento
 
-Página única (HTML + CSS + JavaScript, sem bibliotecas externas) para organizar o campeonato de pontos corridos entre amigos, com sincronização opcional via Firebase para os placares aparecerem para todos.
+Página única (HTML + CSS + JavaScript, sem bibliotecas externas) com duas abas: **Pontos Corridos** e **Mata-Mata**. Os placares são compartilhados via Firebase (opcional) para aparecerem para todos.
 
 ## Como funciona
 
@@ -17,12 +17,23 @@ Página única (HTML + CSS + JavaScript, sem bibliotecas externas) para organiza
 - **Sincronização:** com a URL do Firebase preenchida, um placar lançado em um aparelho aparece nos outros em poucos segundos — inclusive o histórico.
 - **Extras:** de 2 a 12 jogadores, opção de turno único e layout responsivo para celular.
 
+## Aba Mata-Mata
+
+- **Participantes fixos:** Kayo (Espanha), Marcos (França), Gustavo (Argentina), João (Inglaterra), Eduardo (Portugal) e Luiz (Alemanha).
+- **Sorteio aleatório:** o botão **Sortear confrontos** embaralha as seis seleções. Quatro jogam a primeira fase (dois confrontos) e duas avançam direto às semifinais.
+- **Ida e volta:** todos os confrontos têm jogo de ida e jogo de volta (mando invertido). O **agregado** dos dois jogos decide quem avança; se o agregado empatar, aparecem os campos de **pênaltis**.
+- **Chave:** primeira fase → semifinais → final. As vagas de quem ainda não se classificou aparecem como **“A definir”**.
+- **Campeão:** ao preencher os dois jogos da final (e os pênaltis, se precisar), o campeão aparece no topo da chave.
+- **Zerar / sortear de novo:** pedem a senha `zero` quando já existe placar. Sortear de novo apaga os placares e monta outra chave.
+- **Sincronização:** o mata-mata usa o mesmo banco do pontos corridos, dentro da chave `cup` do documento `chaveamento` — as regras do Firebase continuam as mesmas.
+
 ## Como usar
 
 1. Abra o site (ou o `index.html` no computador).
-2. Confira os nomes dos jogadores (edite se precisar).
-3. Depois de cada jogo, digite o placar nos dois campos ao lado dos nomes.
-4. A tabela de classificação atualiza sozinha. Os dados continuam salvos ao fechar a página.
+2. Use as abas **Pontos Corridos** e **Mata-Mata** para alternar entre os campeonatos.
+3. Confira os nomes dos jogadores na aba Pontos Corridos (edite se precisar).
+4. Depois de cada jogo, digite o placar nos dois campos ao lado dos nomes.
+5. A tabela de classificação (e a chave do mata-mata) atualiza sozinha. Os dados continuam salvos ao fechar a página.
 
 ## Zerar e campeonatos anteriores
 
@@ -30,6 +41,7 @@ Página única (HTML + CSS + JavaScript, sem bibliotecas externas) para organiza
 - Ao zerar, o campeonato atual é salvo em **Campeonatos anteriores** antes de os placares serem limpos.
 - Se o campeonato não tiver todos os jogos, ele é arquivado como parcial e o histórico mostra **“Líder”** ou **“Sem jogos concluídos”**.
 - Mudar a quantidade de jogadores ou o turno/returno também pede a senha e arquiva o campeonato atual, se houver placares.
+- O **Zerar placares** do mata-mata é independente do pontos corridos: cada aba tem seus próprios placares.
 - O histórico fica no mesmo banco do Firebase (quando configurado), então todos veem os campeonatos anteriores.
 - A senha é uma proteção simples contra clique acidental: ela fica visível no código da página, não é autenticação de verdade.
 
